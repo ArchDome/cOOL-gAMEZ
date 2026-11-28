@@ -8,6 +8,7 @@ Browser games, one folder per game. Each game is a single self-contained `index.
 | --- | --- | --- |
 | `roquet-royale/` | https://claude.ai/artifact/STGnGiFPmcQWjn5R3fE2v2 | 2D canvas, real-time multiplayer via the artifact `room` capability |
 | `skyhook-isles/` | https://claude.ai/artifact/UyJ73agkVdwAh8vXyqM3wp | 3D, Three.js 0.160 + cannon-es 0.20 from jsDelivr. Multiplayer via `room`, with client-side physics and shared poses |
+| `aura-battle/` | https://claude.ai/artifact/5V1C6mJqtJho1t2qMEHKzV | Camera + MediaPipe face tracking. Run `npm run aura-assets` first; publish with `files` for `wasm/` and `models/` |
 
 When you change a game, republish to its existing artifact URL (pass the URL, or publish the same file path in the same session). Never create a second artifact for an existing game. Republishing reloads every open view, which drops players out of a live match, so say so when you ship an update.
 

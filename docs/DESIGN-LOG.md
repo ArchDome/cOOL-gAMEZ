@@ -4,6 +4,17 @@ Everything built in cOOL-gAMEZ, newest first. Screenshots live in `docs/img/`. R
 
 ---
 
+## 2026-11-28: Aura Battle face test
+
+- New game folder `aura-battle/`, starting as a device test for an expression battle ("give your best smolder"). It is published at https://claude.ai/artifact/5V1C6mJqtJho1t2qMEHKzV.
+- MediaPipe Face Landmarker runs on the device and gives 52 blendshape scores per frame. Each prompt (smolder, villain glare, shocked, grin) is a recipe of target values. The player calibrates a relaxed face, then holds a 3-second pose, and steadiness adds a bonus.
+- A device check lists HTTPS, camera API, frame permission, camera stream, engine, model and frame rate, with a copyable report. If the live camera is blocked in the artifact frame, a selfie photo works instead.
+- The engine and model ship with the artifact. `npm run aura-assets` fetches them, and `npm run test:aura` tests with a fake camera.
+
+![Aura Battle on a phone](img/aura-battle-probe.png)
+
+---
+
 ## 2026-11-14: Character models
 
 - Each cast member is now dressed by `dressBody()` instead of being the same body recolored. They get their own skin tone on the head and hands, eyes, a three-stripe chest band in their flag colors, and legs with boots that swing while walking, kick while falling and trail while gliding.

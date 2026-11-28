@@ -1,0 +1,399 @@
+<title>Aura Battle</title>
+<style>
+[hidden]{display:none!important}
+:root{
+  --bg:#0f0b16;--panel:#1a1424;--line:#2e2540;--ink:#f3ecff;--dim:#a597bf;
+  --hot:#ff4fa3;--gold:#ffc34d;--ok:#4fe0a0;--bad:#ff6b6b;--wait:#7a6c94;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:1060px;margin:0 auto;padding:16px}
+h1{margin:0 0 2px;font-size:26px;letter-spacing:.5px}
+h1 span{color:var(--hot)}
+.sub{color:var(--dim);margin:0 0 14px}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.stage{position:relative;aspect-ratio:4/3;background:#000;border-radius:12px;overflow:hidden}
+.stage video,.stage canvas,.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stage video,.stage canvas.mirror{transform:scaleX(-1)}
+.stage .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--dim)}
+.countdown{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:800;color:#fff;text-shadow:0 0 30px var(--hot);pointer-events:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,.btn{appearance:none;border:1px solid var(--line);background:#261d36;color:var(--ink);font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;cursor:pointer;min-height:44px}
+button:hover{border-color:var(--hot)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--hot);border-color:var(--hot);color:#1a0010}
+.chip[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#2a1a00}
+.meter{position:relative;height:28px;border-radius:14px;background:#120d1b;border:1px solid var(--line);overflow:hidden;margin:10px 0 4px}
+.meter i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#7b3cff,var(--hot),var(--gold));transition:width .08s linear}
+.big{font-size:56px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.big small{font-size:18px;color:var(--dim);font-weight:600}
+.result{margin-top:8px;padding:10px;border-radius:10px;background:#231a32;min-height:44px}
+.bars{display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;font-size:13px;align-items:center;margin-top:8px}
+.bars .b{height:8px;background:#120d1b;border-radius:4px;position:relative;overflow:hidden}
+.bars .b i{position:absolute;inset:0 auto 0 0;background:var(--hot)}
+.bars .b u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--gold)}
+.bars .v{color:var(--dim);font-variant-numeric:tabular-nums;width:3.2em;text-align:right}
+ul.diag{list-style:none;margin:0;padding:0;font-size:14px}
+ul.diag li{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+ul.diag li:last-child{border:0}
+ul.diag b{width:12px;height:12px;border-radius:50%;margin-top:4px;flex:none;background:var(--wait)}
+ul.diag li[data-s=ok] b{background:var(--ok)}
+ul.diag li[data-s=bad] b{background:var(--bad)}
+ul.diag li[data-s=run] b{background:var(--gold)}
+ul.diag span{flex:1}
+ul.diag em{color:var(--dim);font-style:normal;font-size:13px;display:block}
+h2{font-size:15px;margin:16px 0 6px;color:var(--dim);text-transform:uppercase;letter-spacing:1px}
+h2:first-child{margin-top:0}
+textarea{width:100%;height:150px;background:#120d1b;color:var(--ink);border:1px solid var(--line);border-radius:8px;font:12px ui-monospace,Menlo,monospace;padding:8px}
+.note{color:var(--dim);font-size:13px}
+</style>
+
+<main>
+  <h1>Aura <span>Battle</span> — face test</h1>
+  <p class="sub">Checks whether live face tracking works on this device, then scores your expressions.</p>
+
+  <div class="grid">
+    <section class="card">
+      <div class="stage" id="stage">
+        <video id="video" playsinline muted hidden></video>
+        <img id="photo" alt="" hidden>
+        <canvas id="overlay" class="mirror"></canvas>
+        <div class="msg" id="stageMsg">Tap <b>&nbsp;Start camera&nbsp;</b> to begin.</div>
+        <div class="countdown" id="countdown" hidden></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="startCam">Start camera</button>
+        <label class="btn" for="selfie" id="selfieLabel">Use a selfie photo</label>
+        <input type="file" id="selfie" accept="image/*" capture="user" hidden>
+        <button id="calib" disabled title="Hold a relaxed face for 2 seconds so scores fit your face">Calibrate neutral</button>
+      </div>
+
+      <h2>Prompt</h2>
+      <div class="row" id="prompts"></div>
+      <div class="meter"><i id="meterFill"></i></div>
+      <div class="row" style="justify-content:space-between">
+        <div class="big" id="live">–<small> live</small></div>
+        <button class="primary" id="go" disabled>Go! (3-second pose)</button>
+      </div>
+      <div class="result" id="result">Pick a prompt, then press Go. You get a 3-2-1 countdown and 3 seconds to hold the pose. Holding it steady scores higher.</div>
+      <div class="bars" id="bars"></div>
+    </section>
+
+    <section class="card">
+      <h2>Device check</h2>
+      <ul class="diag" id="diag"></ul>
+      <h2>Report</h2>
+      <p class="note">Copy this and paste it back to Claude, especially if something is red.</p>
+      <textarea id="report" readonly></textarea>
+      <div class="row" style="margin-top:8px"><button id="copy">Copy report</button></div>
+    </section>
+  </div>
+</main>
+
+<script type="module">
+const MP_VER = '0.10.14';
+const MP_CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
+const MODEL_REMOTE = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const rel = (p) => new URL(p, document.baseURI).href;
+const $ = (id) => document.getElementById(id);
+
+// ---------- diagnostics ----------
+let calib = null, lastResult = ''; // neutral-face baseline, last pose summary
+const DIAG = [
+  ['secure', 'Secure page (HTTPS)'],
+  ['camapi', 'Camera API present'],
+  ['policy', 'Camera allowed in this frame'],
+  ['camera', 'Camera stream'],
+  ['lib', 'Face library (JS)'],
+  ['wasm', 'Face engine (WebAssembly)'],
+  ['model', 'Face model'],
+  ['track', 'Live tracking'],
+];
+const diag = {};
+for (const [k, label] of DIAG) {
+  const li = document.createElement('li');
+  li.dataset.s = 'wait';
+  li.innerHTML = '<b></b><span></span>';
+  li.querySelector('span').textContent = label;
+  const em = document.createElement('em');
+  li.querySelector('span').append(em);
+  $('diag').append(li);
+  diag[k] = { li, em, label, s: 'wait', d: '' };
+}
+function setDiag(k, s, d = '') {
+  const x = diag[k]; x.s = s; x.d = d;
+  x.li.dataset.s = s; x.em.textContent = d;
+  writeReport();
+}
+function writeReport() {
+  const lines = [
+    `Aura Battle face test · ${new Date().toISOString()}`,
+    `UA: ${navigator.userAgent}`,
+    `Screen: ${screen.width}x${screen.height} @${devicePixelRatio}x · touch:${navigator.maxTouchPoints}`,
+    `Framed: ${window.self !== window.top}`,
+    ...DIAG.map(([k]) => `${{ ok: 'OK  ', bad: 'FAIL', run: '... ', wait: '--  ' }[diag[k].s]} ${diag[k].label}${diag[k].d ? ': ' + diag[k].d : ''}`),
+  ];
+  if (calib) lines.push(`Calibrated: yes`);
+  if (lastResult) lines.push(`Last pose: ${lastResult}`);
+  $('report').value = lines.join('\n');
+}
+$('copy').onclick = async () => {
+  const t = $('report');
+  try { await navigator.clipboard.writeText(t.value); $('copy').textContent = 'Copied!'; }
+  catch { t.focus(); t.select(); try { document.execCommand('copy'); $('copy').textContent = 'Copied!'; } catch { $('copy').textContent = 'Select and copy manually'; } }
+  setTimeout(() => ($('copy').textContent = 'Copy report'), 1800);
+};
+
+setDiag('secure', window.isSecureContext ? 'ok' : 'bad', location.protocol);
+setDiag('camapi', navigator.mediaDevices?.getUserMedia ? 'ok' : 'bad', navigator.mediaDevices?.getUserMedia ? '' : 'navigator.mediaDevices.getUserMedia missing');
+{
+  const fp = document.permissionsPolicy || document.featurePolicy;
+  if (fp?.allowsFeature) { const a = fp.allowsFeature('camera'); setDiag('policy', a ? 'ok' : 'bad', a ? '' : 'the frame lacks allow="camera"'); }
+  else setDiag('policy', 'wait', 'browser cannot report this; see camera stream');
+}
+
+// ---------- expression recipes ----------
+// Each feature is a 0..1 blendshape value (left/right averaged). A recipe sets a target and a weight per feature.
+const RECIPES = {
+  smolder: { name: 'Best smolder', t: { eyeSquint: [.5, 2], eyeBlink: [.3, 1], browDown: [.25, 1], smile: [.15, 1], smirk: [.15, .5], mouthPress: [.3, 1], jawOpen: [0, 1] } },
+  villain: { name: 'Villain glare', t: { browDown: [.6, 2], eyeSquint: [.5, 1], smile: [.45, 1], noseSneer: [.3, 1], jawOpen: [.05, 1] } },
+  shocked: { name: 'Totally shocked', t: { jawOpen: [.6, 2], eyeWide: [.6, 2], browInnerUp: [.7, 1], browOuterUp: [.6, 1], smile: [0, 1] } },
+  grin: { name: 'Biggest grin', t: { smile: [.85, 2], cheekSquint: [.5, 1], jawOpen: [.15, 1], eyeSquint: [.35, 1] } },
+};
+const TOL = 0.35; // how far off a feature can be before it scores zero
+let recipe = 'smolder';
+for (const [k, r] of Object.entries(RECIPES)) {
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = r.name; b.dataset.k = k;
+  b.setAttribute('aria-pressed', k === recipe);
+  b.onclick = () => { recipe = k; for (const c of $('prompts').children) c.setAttribute('aria-pressed', c.dataset.k === k); buildBars(); };
+  $('prompts').append(b);
+}
+
+function features(cats) {
+  const m = {};
+  for (const c of cats) m[c.categoryName] = c.score;
+  const avg = (a, b) => ((m[a] || 0) + (m[b] || 0)) / 2;
+  return {
+    eyeSquint: avg('eyeSquintLeft', 'eyeSquintRight'),
+    eyeBlink: avg('eyeBlinkLeft', 'eyeBlinkRight'),
+    eyeWide: avg('eyeWideLeft', 'eyeWideRight'),
+    browDown: avg('browDownLeft', 'browDownRight'),
+    browInnerUp: m.browInnerUp || 0,
+    browOuterUp: avg('browOuterUpLeft', 'browOuterUpRight'),
+    smile: avg('mouthSmileLeft', 'mouthSmileRight'),
+    smirk: Math.abs((m.mouthSmileLeft || 0) - (m.mouthSmileRight || 0)),
+    mouthPress: avg('mouthPressLeft', 'mouthPressRight'),
+    jawOpen: m.jawOpen || 0,
+    noseSneer: avg('noseSneerLeft', 'noseSneerRight'),
+    cheekSquint: avg('cheekSquintLeft', 'cheekSquintRight'),
+  };
+}
+function match(f, key) {
+  let s = 0, w = 0;
+  for (const [name, [target, weight]] of Object.entries(RECIPES[key].t)) {
+    s += weight * Math.max(0, 1 - Math.abs(f[name] - target) / TOL); w += weight;
+  }
+  return s / w;
+}
+// Score 0..100: how far the match rose above this player's relaxed face (or above 0.5 before calibrating).
+function score(f, key) {
+  const base = calib ? match(calib, key) : 0.5;
+  return Math.round(100 * Math.max(0, Math.min(1, (match(f, key) - base) / Math.max(0.15, 1 - base))));
+}
+
+// bars: live value per feature, gold tick = target
+const barEls = {};
+function buildBars() {
+  $('bars').textContent = '';
+  for (const k of Object.keys(barEls)) delete barEls[k];
+  for (const [name, [target]] of Object.entries(RECIPES[recipe].t)) {
+    const l = document.createElement('div'); l.textContent = name;
+    const b = document.createElement('div'); b.className = 'b';
+    const i = document.createElement('i'); const u = document.createElement('u'); u.style.left = `calc(${target * 100}% - 1px)`;
+    b.append(i, u);
+    const v = document.createElement('div'); v.className = 'v'; v.textContent = '–';
+    $('bars').append(l, b, v);
+    barEls[name] = { i, v };
+  }
+}
+buildBars();
+function showFeatures(f) {
+  for (const [name, el] of Object.entries(barEls)) { el.i.style.width = `${f[name] * 100}%`; el.v.textContent = f[name].toFixed(2); }
+}
+
+// ---------- engine ----------
+let landmarker = null, mode = 'VIDEO';
+async function loadEngine() {
+  if (landmarker) return landmarker;
+  setDiag('lib', 'run');
+  let vision;
+  try { vision = await import(`${MP_CDN}/vision_bundle.mjs`); setDiag('lib', 'ok', `tasks-vision ${MP_VER}`); }
+  catch (e) { setDiag('lib', 'bad', String(e.message || e)); throw e; }
+  const { FilesetResolver, FaceLandmarker } = vision;
+
+  // Prefer files shipped with the page; fall back to the CDN / Google storage.
+  // The model is MediaPipe's face_landmarker.task, renamed .wasm only because artifacts don't serve .task files; it is fetched as raw bytes.
+  const tries = [];
+  for (const [wasmName, wasmBase] of [['bundled', rel('wasm')], ['CDN', `${MP_CDN}/wasm`]]) {
+    for (const [modelName, modelPath] of [['bundled', rel('models/face_landmarker.wasm')], ['Google', MODEL_REMOTE]]) {
+      for (const delegate of ['GPU', 'CPU']) tries.push({ wasmName, wasmBase, modelName, modelPath, delegate });
+    }
+  }
+  setDiag('wasm', 'run'); setDiag('model', 'run');
+  const errs = [];
+  for (const t of tries) {
+    try {
+      const fileset = await FilesetResolver.forVisionTasks(t.wasmBase);
+      landmarker = await FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: t.modelPath, delegate: t.delegate },
+        runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true,
+      });
+      mode = 'VIDEO';
+      setDiag('wasm', 'ok', `${t.wasmName} files, ${t.delegate}${errs.length ? ` (after ${errs.length} failed tries)` : ''}`);
+      setDiag('model', 'ok', `${t.modelName} copy`);
+      return landmarker;
+    } catch (e) {
+      errs.push(`${t.wasmName}/${t.modelName}/${t.delegate}: ${String(e.message || e).slice(0, 90)}`);
+    }
+  }
+  setDiag('wasm', 'bad', errs[0] || 'failed');
+  setDiag('model', 'bad', errs.slice(1, 3).join(' | '));
+  throw new Error('engine failed');
+}
+async function setMode(m) { if (mode !== m) { await landmarker.setOptions({ runningMode: m }); mode = m; } }
+
+// ---------- camera loop ----------
+const video = $('video'), overlay = $('overlay'), ctx = overlay.getContext('2d');
+let live = 0, smooth = 0, lastFeat = null, frames = 0, faceFrames = 0, fpsT = 0, running = false, lastVideoTime = -1;
+
+$('startCam').onclick = async () => {
+  $('startCam').disabled = true;
+  setDiag('camera', 'run', 'asking for permission…');
+  $('stageMsg').textContent = 'Asking for the camera…';
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+  } catch (e) {
+    setDiag('camera', 'bad', `${e.name}: ${e.message}`);
+    $('stageMsg').textContent = 'The camera is blocked here. Try “Use a selfie photo” instead; it opens the camera app on phones and tablets.';
+    $('startCam').disabled = false;
+    return;
+  }
+  const s = stream.getVideoTracks()[0].getSettings();
+  setDiag('camera', 'ok', `${s.width}×${s.height}`);
+  video.srcObject = stream; video.hidden = false; $('photo').hidden = true;
+  overlay.classList.add('mirror');
+  await video.play().catch(() => {});
+  $('stageMsg').textContent = 'Loading the face engine…';
+  try { await loadEngine(); } catch { $('stageMsg').textContent = 'The face engine did not load. See the device check.'; return; }
+  await setMode('VIDEO');
+  $('stageMsg').hidden = true;
+  $('calib').disabled = false; $('go').disabled = false;
+  setDiag('track', 'run', 'waiting for a face…');
+  running = true; fpsT = performance.now();
+  requestAnimationFrame(loop);
+};
+
+function loop() {
+  if (!running) return;
+  requestAnimationFrame(loop);
+  if (mode !== 'VIDEO' || video.readyState < 2 || video.currentTime === lastVideoTime) return;
+  lastVideoTime = video.currentTime;
+  const res = landmarker.detectForVideo(video, performance.now());
+  frames++;
+  handleResult(res, video.videoWidth, video.videoHeight);
+  const now = performance.now();
+  if (now - fpsT > 1000) {
+    const fps = frames * 1000 / (now - fpsT);
+    setDiag('track', faceFrames ? 'ok' : 'run', `${fps.toFixed(0)} fps · ${faceFrames ? 'face found' : 'no face in view'}`);
+    frames = 0; faceFrames = 0; fpsT = now;
+  }
+}
+
+function handleResult(res, w, h) {
+  overlay.width = w; overlay.height = h;
+  ctx.clearRect(0, 0, w, h);
+  const lm = res.faceLandmarks?.[0];
+  if (!lm || !res.faceBlendshapes?.[0]) { lastFeat = null; return null; }
+  faceFrames++;
+  ctx.fillStyle = 'rgba(255,79,163,.7)';
+  for (let i = 0; i < lm.length; i += 3) ctx.fillRect(lm[i].x * w - 1, lm[i].y * h - 1, 2, 2);
+  const f = features(res.faceBlendshapes[0].categories);
+  lastFeat = f;
+  live = score(f, recipe);
+  smooth += (live - smooth) * 0.35;
+  $('meterFill').style.width = `${smooth}%`;
+  $('live').firstChild.nodeValue = Math.round(smooth);
+  showFeatures(f);
+  if (sampling) sampling.push(live);
+  if (calibSamples) calibSamples.push(f);
+  return f;
+}
+
+// ---------- calibrate ----------
+let calibSamples = null;
+$('calib').onclick = async () => {
+  $('calib').disabled = true;
+  $('result').textContent = 'Relax your face and look at the screen…';
+  calibSamples = [];
+  await waitFrames(2000);
+  const got = calibSamples; calibSamples = null;
+  if (got.length < 5) { $('result').textContent = 'No face seen. Try again in better light.'; $('calib').disabled = false; return; }
+  calib = {};
+  for (const k of Object.keys(got[0])) calib[k] = got.reduce((a, f) => a + f[k], 0) / got.length;
+  $('result').textContent = `Calibrated on ${got.length} frames. Scores now measure how far you move from your relaxed face.`;
+  $('calib').disabled = false; $('calib').textContent = 'Recalibrate';
+  writeReport();
+};
+const waitFrames = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- the 3-second pose ----------
+let sampling = null;
+$('go').onclick = async () => {
+  $('go').disabled = true;
+  const cd = $('countdown'); cd.hidden = false;
+  for (const n of ['3', '2', '1']) { cd.textContent = n; await waitFrames(700); }
+  cd.textContent = 'POSE!';
+  sampling = [];
+  await waitFrames(3000);
+  const got = sampling; sampling = null; cd.hidden = true;
+  if (got.length < 5) { $('result').textContent = 'No face seen during the pose.'; $('go').disabled = false; return; }
+  const mean = got.reduce((a, b) => a + b, 0) / got.length;
+  const sd = Math.sqrt(got.reduce((a, b) => a + (b - mean) ** 2, 0) / got.length);
+  const steady = Math.max(0, 1 - sd / 40);
+  const final = Math.round(mean * (0.75 + 0.25 * steady));
+  const verdict = final >= 85 ? 'Unreal aura.' : final >= 65 ? 'Strong aura.' : final >= 40 ? 'Some aura.' : 'Aura debt.';
+  lastResult = `${RECIPES[recipe].name}: ${final} (avg ${mean.toFixed(0)}, steadiness ${(steady * 100).toFixed(0)}%, ${got.length} frames)`;
+  $('result').textContent = `${RECIPES[recipe].name}: ${final}. ${verdict} Average ${mean.toFixed(0)}, steadiness ${(steady * 100).toFixed(0)}%.`;
+  $('go').disabled = false;
+  writeReport();
+};
+
+// ---------- selfie photo fallback ----------
+$('selfie').onchange = async (e) => {
+  const file = e.target.files?.[0]; if (!file) return;
+  const img = $('photo');
+  img.src = URL.createObjectURL(file);
+  await img.decode().catch(() => {});
+  img.hidden = false; video.hidden = true; overlay.classList.remove('mirror');
+  $('stageMsg').hidden = false; $('stageMsg').textContent = 'Loading the face engine…';
+  try { await loadEngine(); } catch { $('stageMsg').textContent = 'The face engine did not load. See the device check.'; return; }
+  $('stageMsg').hidden = true;
+  await setMode('IMAGE');
+  const res = landmarker.detect(img);
+  const f = handleResult(res, img.naturalWidth, img.naturalHeight);
+  if (!f) { $('result').textContent = 'No face found in that photo.'; setDiag('track', 'bad', 'photo: no face found'); return; }
+  setDiag('track', 'ok', 'photo scored (no live video)');
+  const all = Object.entries(RECIPES).map(([k, r]) => `${r.name} ${score(f, k)}`).join(' · ');
+  lastResult = `photo: ${all}`;
+  $('result').textContent = `Photo scores: ${all}`;
+  writeReport();
+  e.target.value = '';
+};
+
+writeReport();
+window.__aura = { diag: () => Object.fromEntries(DIAG.map(([k]) => [k, diag[k].s + (diag[k].d ? ': ' + diag[k].d : '')])), features, score, match, RECIPES };
+</script>
