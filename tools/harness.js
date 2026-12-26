@@ -42,9 +42,9 @@ function fakeRoomInit() {
 
 // Static file server for the repo: games load their code as ES modules, which browsers refuse from file:// URLs.
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.mp3': 'audio/mpeg', '.png': 'image/png', '.css': 'text/css' };
-let server = null, serverPort = 0;
+let server = null, ready = null;
 function startServer() {
-  if (server) return Promise.resolve(serverPort);
+  if (ready) return ready; // one shared server, even when several games open at once
   server = http.createServer((req, res) => {
     const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '');
     const file = path.join(ROOT, rel);
@@ -52,14 +52,15 @@ function startServer() {
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
     fs.createReadStream(file).pipe(res);
   });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => { serverPort = server.address().port; server.unref(); resolve(serverPort); }));
+  ready = new Promise((resolve) => server.listen(0, '127.0.0.1', () => { server.unref(); resolve(server.address().port); }));
+  return ready;
 }
 
-async function openGame(game, { fakeRoom = false, viewport = { width: 1000, height: 620 }, hash = '', gfx = 'low' } = {}) {
+async function openGame(game, { fakeRoom = false, viewport = { width: 1000, height: 620 }, hash = '', gfx = 'low', context = {} } = {}) {
   ensureLibs();
   const port = await startServer();
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
-  const page = await browser.newPage({ viewport });
+  const page = await browser.newPage({ viewport, ...context });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   for (const [url, [spec, file]] of Object.entries(LIBS)) {

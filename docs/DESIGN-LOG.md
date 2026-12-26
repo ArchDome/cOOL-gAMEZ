@@ -4,6 +4,21 @@ Everything built in cOOL-gAMEZ, newest first. Screenshots live in `docs/img/`. R
 
 ---
 
+## 2026-12-26: Off the Dome, a forehead charades game
+
+- **New game.** One phone on your forehead, friends yell clues, nod down for right and up to pass. 30 packs and about 1,650 cards, including Dexter characters (with who's-who hints for the clue-givers), Dexter crime scene and Dexter's Laboratory.
+- **Tilt and taps are equals.** The Claude app doesn't deliver motion events, so taps are a full control scheme. The game waits about a second for a sensor reading and switches to taps by itself.
+- **Turns itself sideways** on a portrait-locked phone, using gravity to pick the right way up.
+- **Something for every player type:** streak time bonuses and gold cards for racers, team matches, Chaos clue rules for trolls, custom packs for inside jokes.
+- **Checked for an open-source base first.** GitHub had only tiny hobby projects (4 stars at most), and the ones with a listed license were Flutter apps rather than web pages, so this is written from scratch.
+
+![Pack picker](img/dome-home.png)
+![A card on a portrait-locked phone](img/dome-card.png)
+![Results](img/dome-results.png)
+![Team match](img/dome-teams.png)
+
+---
+
 ## 2026-11-14: Character models
 
 - Each cast member is now dressed by `dressBody()` instead of being the same body recolored. They get their own skin tone on the head and hands, eyes, a three-stripe chest band in their flag colors, and legs with boots that swing while walking, kick while falling and trail while gliding.

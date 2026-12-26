@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Off the Dome</title>
+<meta name="claude:search" content="Off the Dome is a party word-guessing game in the style of forehead charades. One player holds the phone to their forehead while friends yell clues, then tilts or taps for a right answer or a pass. It has dozens of word packs, including Dexter characters, plus team matches, clue rules and custom packs. Bright yellow and red, with a cartoon head holding a phone.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Passion+One:wght@700;900&display=swap">
+<style>
+/* One fixed palette in both themes: marigold ground, dark cocoa ink, tomato accent. */
+:root{color-scheme:light;--bg:#ffcb2b;--ink:#26120b;--red:#d92b20;--paper:#fff8e8;--got:#0c7a4b;--pass:#c2410c;--gold:#ffd84a;
+  --display:"Passion One",Impact,"Arial Narrow Bold",sans-serif;--body:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:.95;letter-spacing:.005em}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:8px 18px;font-weight:800;background:var(--paper);touch-action:manipulation}
+button.go{background:var(--red);color:#fff}
+button.ink{background:var(--ink);color:var(--paper)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.band{padding-inline:max(16px,5vw)}
+.wrap{max-width:1240px;margin-inline:auto}
+
+.hero{overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px 32px;align-items:center}
+.hero h1{font-weight:900;font-size:clamp(48px,8vw,104px)}
+.hero p{font-size:18px;max-width:34ch;margin:10px 0 16px}
+.hero svg{display:block;width:100%;height:auto;max-height:52vh}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+.packs{background:var(--paper);padding-block:32px 150px}
+.packs h2{font-size:34px;margin:30px 0 12px}
+.packs h2:first-of-type{margin-top:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:14px}
+.grid>div{display:flex;flex-direction:column}
+.pack{flex:1;position:relative;text-align:left;background:var(--c);color:#fff;border-radius:16px;padding:16px;min-height:132px;display:flex;flex-direction:column;gap:6px;font-weight:600;box-shadow:0 5px 0 rgba(38,18,11,.28);transition:transform .12s}
+.pack b{font:700 27px/.95 var(--display);padding-right:34px}
+.pack span{font-size:14px;line-height:1.35}
+.pack small{margin-top:auto;font-size:14px;font-weight:800}
+.pack i{position:absolute;top:12px;right:12px;width:28px;height:28px;border-radius:50%;border:3px solid #fff}
+.pack[aria-pressed=true]{outline:5px solid var(--ink);outline-offset:0;transform:translateY(3px);box-shadow:none}
+.pack[aria-pressed=true] i{background:#fff}
+.pack[aria-pressed=true] i::after{content:"";position:absolute;left:7px;top:2px;width:6px;height:12px;border:solid var(--ink);border-width:0 4px 4px 0;transform:rotate(42deg)}
+.pack.new{background:none;color:var(--ink);border:3px dashed var(--ink);box-shadow:none}
+.edit{margin-top:8px;width:100%;background:#f3e3bd}
+
+.bar{position:fixed;inset:auto 0 0;z-index:5;background:var(--ink);color:var(--paper);padding:12px max(16px,5vw) calc(12px + env(safe-area-inset-bottom,0px))}
+.bar .wrap{display:flex;gap:12px;align-items:center}
+.bar p{flex:1;font-weight:600;line-height:1.25;font-size:15px}
+.bar button{flex:none}
+.bar .opt{background:#4a2c20;color:var(--paper)}
+.bar .go{font:700 28px/1 var(--display);padding:8px 28px;min-height:52px}
+
+dialog{border:0;border-radius:20px;padding:22px;background:var(--paper);color:var(--ink);width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:rgba(38,18,11,.72)}
+dialog h2{font-size:36px;margin-bottom:14px}
+dialog label,.lab{display:block;font-weight:800;margin:14px 0 6px}
+dialog input[type=text],dialog textarea{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:2px solid var(--ink);background:#fff}
+dialog textarea{min-height:200px;resize:vertical}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{background:#f3e3bd;padding:8px 14px}
+.seg button[aria-checked=true]{background:var(--ink);color:var(--paper)}
+.note{font-size:14px;margin-top:6px}
+dialog .row{margin-top:20px}
+ol{padding-left:22px;margin:0}li{margin-bottom:8px}
+
+/* The stage is what friends see across the room. JS sizes it, and turns it sideways on a portrait phone. */
+#stage{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%) rotate(var(--turn,0deg));background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-touch-callout:none}
+#stage.gold{background:var(--gold);box-shadow:inset 0 0 0 14px var(--ink)}
+#stage.got{background:var(--got);color:#fff}
+#stage.pass{background:var(--pass);color:#fff}
+#stage.over{background:var(--red);color:#fff}
+#top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:18px 26px 0;font:700 36px/1 var(--display);position:relative;z-index:3;pointer-events:none}
+#top button{pointer-events:auto;font:800 15px var(--body)}
+#clock{text-align:right;font-variant-numeric:tabular-nums}
+#clock.low{color:var(--red);font-size:52px}
+.got #clock,.pass #clock,.over #clock{color:#fff}
+#mid{display:grid;place-content:center;text-align:center;padding:0 5%;grid-template-columns:minmax(0,1fr)}
+#word{font:700 80px/.92 var(--display);text-wrap:balance}
+#hint{font-size:clamp(17px,3.4vmin,28px);font-weight:600;margin-top:12px}
+#foot{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;padding:0 26px 18px;font-weight:800;font-size:18px;pointer-events:none;position:relative;z-index:2}
+#foot span:last-child{text-align:right}
+#rule{background:var(--ink);color:var(--paper);border-radius:99px;padding:6px 18px;font-size:clamp(15px,3vmin,24px)}
+.zone{position:absolute;inset:0 50% 0 0;z-index:1;background:none;border-radius:0;padding:0}
+.zone+.zone{inset:0 0 0 50%}
+.zone:focus-visible{outline-offset:-8px}
+
+.full{position:fixed;inset:0;z-index:15;overflow:auto;background:var(--bg);padding-block:28px 40px}
+.full .wrap{max-width:900px}
+.big{font:700 clamp(110px,26vw,220px)/.8 var(--display);color:var(--red);font-variant-numeric:tabular-nums}
+.sum{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;margin-bottom:18px}
+.sum h2{font-size:clamp(34px,6vw,56px)}
+.sum p{font-size:18px;font-weight:600}
+#cards{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px;margin:18px 0}
+#cards li{margin:0}
+#cards button{width:100%;display:flex;justify-content:space-between;gap:10px;text-align:left;align-items:center;background:var(--paper)}
+#cards button em{font-style:normal;flex:none;font-size:14px}
+#cards button.got{background:var(--got);color:#fff}
+.team{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;font:700 34px/1 var(--display);margin-bottom:18px}
+.team i{grid-column:1/-1;height:22px;border-radius:8px;background:var(--red);min-width:8px;transition:width .5s}
+.team.next span::after{content:" is up";color:var(--red)}
+#toast{position:fixed;z-index:40;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ink);color:var(--paper);border-radius:14px;padding:12px 18px;font-weight:600;width:max-content;max-width:calc(100vw - 32px);border:2px solid var(--bg)}
+@media(max-width:700px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.hero .txt{padding-top:14px}.hero svg{max-height:40vh}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pack{padding:13px}.pack b{font-size:23px;padding-right:28px}.pack i{width:24px;height:24px}.pack[aria-pressed=true] i::after{left:5px;top:0}.bar .wrap{flex-wrap:wrap}.bar p{flex-basis:100%}.bar .go{flex:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<claude-header></claude-header>
+<main id="home">
+  <section class="hero band"><div class="wrap">
+    <div class="txt">
+      <h1>Off the Dome</h1>
+      <p>Phone on your forehead. Friends yell clues. Guess the word before the buzzer.</p>
+      <div class="row"><button class="ink" id="howBtn">How to play</button><button id="rndBtn">Surprise me</button></div>
+    </div>
+    <svg viewBox="0 0 640 400" role="img" aria-label="A cartoon player holding a phone to their forehead while friends shout clues">
+      <circle cx="320" cy="330" r="300" fill="#ffb700"/>
+      <path d="M150 400C130 120 200 40 320 40s190 80 170 360z" fill="#b8693d"/>
+      <path d="M400 56c70 30 105 130 90 344H410c40-120 40-250-10-344z" fill="#96502b"/>
+      <ellipse cx="258" cy="66" rx="42" ry="12" fill="#dc9468" transform="rotate(-20 258 66)"/>
+      <path d="M150 262c-34-14-52 8-46 42s28 52 50 44zM490 262c34-14 52 8 46 42s-28 52-50 44z" fill="#96502b"/>
+      <ellipse cx="262" cy="272" rx="35" ry="32" fill="#fff"/><ellipse cx="378" cy="272" rx="35" ry="32" fill="#fff"/>
+      <circle cx="267" cy="256" r="15" fill="#26120b"/><circle cx="373" cy="256" r="15" fill="#26120b"/>
+      <circle cx="272" cy="251" r="5" fill="#fff"/><circle cx="378" cy="251" r="5" fill="#fff"/>
+      <path d="M320 280c-20 26-24 40 2 42" fill="none" stroke="#6e3518" stroke-width="8" stroke-linecap="round"/>
+      <path d="M250 344q70 24 140-6-8 62-68 62t-72-56z" fill="#5a1410"/><path d="M262 348q58 16 116-4l-4 14q-54 16-108 4z" fill="#fff"/>
+      <rect x="142" y="92" width="356" height="142" rx="24" fill="#26120b"/><rect x="156" y="104" width="328" height="118" rx="13" fill="#fff8e8"/>
+      <text id="heroWord" x="320" y="163" text-anchor="middle" dominant-baseline="central" font-family="Passion One,Impact,sans-serif" font-weight="700" font-size="46" fill="#d92b20">Dexter Morgan</text>
+      <g fill="#b8693d" stroke="#6e3518" stroke-width="4"><rect x="112" y="112" width="60" height="29" rx="14"/><rect x="106" y="143" width="66" height="29" rx="14"/><rect x="110" y="174" width="60" height="29" rx="14"/><rect x="468" y="112" width="60" height="29" rx="14"/><rect x="468" y="143" width="66" height="29" rx="14"/><rect x="470" y="174" width="60" height="29" rx="14"/></g>
+      <g font-family="Figtree,sans-serif" font-weight="800" font-size="23" text-anchor="middle" fill="#fff"><path d="M8 18h184q10 0 10 10v36q0 10-10 10H72l-34 26 6-26H8Q0 74 0 64V28q0-10 8-10z" fill="#d92b20"/><text id="heroA" x="101" y="54">Blood guy!</text><path d="M448 8h184q8 0 8 10v36q0 10-8 10h-36l8 28-38-28H448q-10 0-10-10V18q0-10 10-10z" fill="#26120b"/><text id="heroB" x="539" y="44">Lives in Miami!</text></g>
+    </svg>
+  </div></section>
+  <section class="packs band"><div class="wrap" id="packs"></div></section>
+  <div class="bar"><div class="wrap"><p id="picked"></p><button class="opt" id="optBtn">Options</button><button class="go" id="playBtn">Play</button></div></div>
+</main>
+
+<section id="stage" hidden aria-live="off">
+  <button class="zone" id="zPass" aria-label="Pass"></button><button class="zone" id="zGot" aria-label="Got it"></button>
+  <div id="top"><span id="score">0</span><button id="pauseBtn">Pause</button><span id="clock"></span></div>
+  <div id="mid"><div id="word"></div><div id="hint"></div></div>
+  <div id="foot"><span id="fl"></span><span id="rule"></span><span id="fr"></span></div>
+</section>
+
+<section class="full band" id="results" hidden><div class="wrap">
+  <div class="sum"><div class="big" id="rScore">0</div><div><h2 id="rTitle"></h2><p id="rStats"></p></div></div>
+  <div class="row"><button class="go" id="againBtn">Play again</button><button class="ink" id="rHome">Change packs</button></div>
+  <p class="note">Judges' ruling: tap a card to change it between right and passed.</p>
+  <ul id="cards"></ul>
+</div></section>
+
+<section class="full band" id="board" hidden><div class="wrap">
+  <div class="sum"><h2 id="bTitle"></h2><p id="bSub"></p></div><div id="teams"></div>
+  <div class="row"><button class="go" id="nextBtn"></button><button class="ink" id="bHome">Leave match</button></div>
+</div></section>
+
+<dialog id="optDlg" aria-labelledby="optH"><h2 id="optH">Options</h2><div id="opts"></div>
+  <div id="teamNames"></div><div class="row"><button class="go" data-close>Done</button><button id="forget">Reset seen words</button></div></dialog>
+<dialog id="howDlg" aria-labelledby="howH"><h2 id="howH">How to play</h2>
+  <ol><li>Pick one or more packs. Everything you pick gets shuffled together.</li>
+  <li>Press Play and hold the phone sideways on your forehead, screen facing your friends.</li>
+  <li>Friends yell clues without saying the word on the card.</li>
+  <li><b>With tilt:</b> nod the screen down to the floor when you get it, up to the ceiling to pass. Then level it for the next card.</li>
+  <li><b>With taps:</b> tap with your left hand when you get it, your right hand to pass. Friends can tap for you, following the labels on screen.</li>
+  <li>Five right in a row adds 5 seconds. Gold cards are worth 3 points.</li></ol>
+  <p class="note">Tilt needs a phone browser such as Safari or Chrome. Inside the Claude app the game uses taps. On a keyboard, press the down arrow for right and the up arrow for pass.</p>
+  <div class="row"><button class="go" data-close>Got it</button></div></dialog>
+<dialog id="packDlg" aria-labelledby="packH"><h2 id="packH">Your own pack</h2>
+  <label for="pName">Pack name</label><input type="text" id="pName" maxlength="40" placeholder="Our friend group">
+  <label for="pWords">Words, one per line</label><textarea id="pWords" placeholder="Priya's old car&#10;The camping trip | the one with the goose"></textarea>
+  <p class="note">Add a hint for the clue-givers after a | if you like. Your packs are saved in this browser.</p>
+  <div class="row"><button class="go" id="pSave">Save pack</button><button data-close>Cancel</button><button id="pDel">Delete pack</button></div></dialog>
+<dialog id="pauseDlg" aria-labelledby="pauseH"><h2 id="pauseH">Paused</h2><div class="row"><button class="go" id="resume">Resume</button><button class="ink" id="quit">End round</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+/* Word packs. Cards are separated by ";". An optional hint for the clue-givers follows "|". */
+const CATS=[
+["Dexter","#a3140f",[
+["dexter","Dexter: characters",`Dexter Morgan|Blood spatter analyst with a secret;Debra Morgan|Foul-mouthed detective, Dexter's sister;Harry Morgan|Dexter's dad, author of the Code;Angel Batista|Detective in the hat;María LaGuerta|Lieutenant, later captain;James Doakes|"Surprise!" Always suspected Dexter;Vince Masuka|Lab guy with the inappropriate laugh;Joey Quinn|Deb's partner, a bit shady;Rita Bennett|Dexter's wife;Astor Bennett|Rita's daughter;Cody Bennett|Rita's son;Harrison Morgan|Dexter's son;Paul Bennett|Rita's awful ex;Brian Moser|The Ice Truck Killer;Rudy Cooper|Prosthetics expert, Deb's boyfriend;Laura Moser|Dexter's birth mother;Lila West|Artist, sponsor, pyromaniac;Frank Lundy|FBI special agent who loved Deb;Miguel Prado|Assistant DA, Dexter's best friend for a while;Sylvia Prado|Miguel's wife, a realtor;Ramon Prado|Miguel's brother, a sheriff's deputy;Ellen Wolf|Defense attorney;The Skinner|George King, season 3;Arthur Mitchell|The Trinity Killer;Sally Mitchell|Trinity's wife;Jonah Mitchell|Trinity's son;Christine Hill|Reporter with a family secret;Lumen Pierce|Survivor who teams up with Dexter;Jordan Chase|Motivational speaker: "Take it!";Boyd Fowler|Animal control worker, season 5;Stan Liddy|Ex-cop hired to tail Dexter;Travis Marshall|The Doomsday Killer;Professor Gellar|Religious scholar, season 6;Brother Sam|Ex-con preacher with a garage;Louis Greene|Masuka's intern, video game designer;Jamie Batista|Harrison's nanny, Angel's sister;Mike Anderson|Detective from Chicago;Isaak Sirko|Ukrainian mob boss;Hannah McKay|Gardener with a taste for poison;Evelyn Vogel|Psychiatrist who helped create the Code;Oliver Saxon|The Brain Surgeon;Zach Hamilton|Dexter's young apprentice;Jacob Elway|Private investigator, Deb's boss;Tom Matthews|Deputy chief, Harry's old friend;Esmee Pascal|Lieutenant who replaced LaGuerta;Camilla Figg|Records clerk who loves key lime pie;Anton Briggs|Musician and informant who dated Deb;Santos Jimenez|Killed Dexter's mother;Little Chino|Enormous gang enforcer;Nurse Mary|Dexter's very first kill;Jim Lindsay|Dexter's alias in New Blood;Angela Bishop|Police chief of Iron Lake;Audrey Bishop|Angela's daughter;Kurt Caldwell|Truck stop owner, New Blood;Matt Caldwell|Rich kid with a rifle, New Blood;Molly Park|True crime podcaster;Leon Prater|Billionaire who collects killers;Charley|Prater's head of security;Blessing Kamara|Rideshare driver and landlord in New York;Mia LaPierre|Lady Vengeance;Claudette Wallace|New York detective who loves the Bee Gees;Aaron Spencer|Homicide captain in Original Sin;Tanya Martin|CSI boss in Original Sin;The Dark Passenger|The voice inside`],
+["dexterscene","Dexter: crime scene",`Blood slides;Plastic wrap;Kill room;Slice of Life|Dexter's boat;Donuts;Key lime pie;Blood spatter;The Code of Harry;Air conditioner|Where the slides are hidden;Miami Metro;Bay Harbor Butcher;Ice Truck Killer;Trinity Killer;Doomsday Killer;Brain Surgeon|A killer's nickname;Gemini Killer;Lady Vengeance;Bowling team;Garbage bags;Syringe;M99|Dexter's favorite tranquilizer;Black gloves;Henley shirt;Ham and eggs|The opening credits;Shaving|The opening credits;Blood orange|The opening credits;Dental floss|The opening credits;Mosquito|The opening credits;Lumberjack;Hurricane;Iron Lake;White deer;Bathtub;Shipping container;Cuban sandwich;Barbie doll in the freezer;Swamp cabin;Prosthetic hand;"Tonight's the night";"Surprise, motherf***er!";Fake name;Photos of victims;Red string;Crime lab;Night fishing;Cheek cut|Where he takes the blood sample;Sister;Double life;Serial killer;Table;Toolkit;Police badge;Evidence box`],
+["dexlab","Dexter's Laboratory",`Dexter|Boy genius;Dee Dee|"What does this button do?";Mandark|Ha ha ha! Ha ha ha!;Dexter's Mom|Yellow gloves;Dexter's Dad|Loves bowling and golf;Computer|Runs the lab;Monkey|Lab monkey, secret superhero;Agent Honeydew|Monkey's partner;Major Glory|Patriotic Justice Friend;Valhallen|Viking god of rock;Krunk|Big purple shorts;Justice Friends|Superhero roommates;Olga|Mandark's little sister, Lalavava;Koosalagoopagoop|Dee Dee's imaginary friend;Mee Mee and Lee Lee|Dee Dee's best friends;Action Hank|Bearded action hero;Rasslor|Cosmic wrestler;Quackor|Evil duck;Puppet Pals|Mitch and Clem;"Omelette du fromage"|All he can say;Secret laboratory;Big red button;Purple gloves;Ballet tutu;Giant robot;Time machine;Lab coat;Bookcase door|The way into the lab;Ego Trip|The TV movie;Shrink ray`]]],
+["On screen","#7b2d6b",[
+["movies","Blockbuster movies",`Titanic;Jurassic Park;The Lion King;Avatar;Star Wars;The Matrix;Jaws;Frozen;Finding Nemo;Toy Story;Home Alone;Ghostbusters;Back to the Future;Pirates of the Caribbean;The Godfather;Forrest Gump;Gladiator;Inception;Shrek;Mean Girls;Barbie;Oppenheimer;Top Gun;Rocky;E.T.;Grease;Dirty Dancing;The Hangover;Fight Club;Pulp Fiction;The Wizard of Oz;King Kong;Godzilla;Black Panther;The Dark Knight;The Hunger Games;Twilight;Harry Potter;The Lord of the Rings;Spider-Man;Cast Away;Elf;School of Rock;Napoleon Dynamite;The Truman Show;Bridesmaids;Legally Blonde;Mamma Mia!;Get Out;A Quiet Place;Dune;Parasite;La La Land;The Notebook;Mission: Impossible;Ratatouille;Up;Kung Fu Panda;Men in Black;The Terminator`],
+["tv","TV binge",`Breaking Bad;Friends;The Office;Game of Thrones;Stranger Things;The Simpsons;Squid Game;Seinfeld;Lost;The Sopranos;Grey's Anatomy;Survivor;The Bachelor;Peaky Blinders;Succession;Ted Lasso;The Crown;Wednesday;The Walking Dead;Black Mirror;Sherlock;Doctor Who;Parks and Recreation;Brooklyn Nine-Nine;How I Met Your Mother;The Big Bang Theory;Modern Family;Family Guy;South Park;Rick and Morty;SpongeBob SquarePants;The Mandalorian;The Last of Us;The Bear;Severance;Yellowstone;Downton Abbey;Bridgerton;Gossip Girl;Gilmore Girls;The Fresh Prince of Bel-Air;Full House;Baywatch;The X-Files;Law & Order;CSI;Jeopardy!;Wheel of Fortune;Love Island;Shark Tank;Hell's Kitchen;The Great British Bake Off;RuPaul's Drag Race;Keeping Up with the Kardashians;Mythbusters;Better Call Saul;Money Heist;Euphoria`],
+["heroes","Heroes and villains",`Spider-Man;Batman;Superman;Wonder Woman;Iron Man;Hulk;Thor;Captain America;Black Widow;Black Panther;Wolverine;Deadpool;Aquaman;The Flash;Green Lantern;Catwoman;Robin;Harley Quinn;The Joker;Thanos;Loki;Venom;Magneto;Professor X;Storm;Doctor Strange;Ant-Man;Groot;Rocket Raccoon;Lex Luthor;The Penguin;The Riddler;Bane;Two-Face;Green Goblin;Doctor Octopus;Hawkeye;Scarlet Witch;Captain Marvel;Daredevil;The Punisher;Ghost Rider;Silver Surfer;Galactus;The Thing;Human Torch;Mystique;Cyclops;Nick Fury;Alfred;Poison Ivy;Supergirl;Shazam;Hellboy;Homelander`],
+["toons","Cartoon characters",`SpongeBob SquarePants;Patrick Star;Squidward;Homer Simpson;Bart Simpson;Bugs Bunny;Daffy Duck;Mickey Mouse;Donald Duck;Goofy;Scooby-Doo;Shaggy;Tom and Jerry;Popeye;Garfield;Snoopy;Charlie Brown;Pikachu;Shrek;Donkey;Elsa;Olaf;Simba;Buzz Lightyear;Woody;Nemo;Dory;Wall-E;Peppa Pig;Bluey;Dora the Explorer;Fred Flintstone;Yogi Bear;Road Runner;Wile E. Coyote;Tweety Bird;Pink Panther;The Smurfs;Betty Boop;Johnny Bravo;The Powerpuff Girls;Courage the Cowardly Dog;Kim Possible;Phineas and Ferb;Perry the Platypus;Stewie Griffin;Eric Cartman;Rick Sanchez;Bob Belcher;Winnie the Pooh;Eeyore;Tigger;Ursula;Genie;Minions;Gru`],
+["horror","Scary movie night",`Freddy Krueger;Jason Voorhees;Michael Myers;Ghostface;Pennywise;Chucky;Annabelle;Dracula;Frankenstein's monster;Werewolf;Zombie;Mummy;Leatherface;Hannibal Lecter;Pinhead;Samara|The girl from The Ring;Norman Bates;The Exorcist;The Shining;Saw;Carrie;Poltergeist;Haunted house;Chainsaw;Hockey mask;Ouija board;Creepy doll;Abandoned hospital;Cabin in the woods;Full moon;Graveyard;Jump scare;Fake blood;Scream;Possession;Clown;Exorcism;Alien;Predator;Slender Man;M3GAN;Midsommar;Hereditary;The Babadook;Vampire bat;Coffin;Flickering lights;"Don't go in there!";Final girl;Car won't start`],
+["games","Video games",`Super Mario;Luigi;Princess Peach;Bowser;Yoshi;Donkey Kong;Kirby;Link;Zelda;Pikachu;Sonic the Hedgehog;Pac-Man;Tetris;Minecraft;Creeper;Fortnite;Among Us;Roblox;The Sims;Grand Theft Auto;Call of Duty;Halo;Master Chief;Lara Croft;Crash Bandicoot;Street Fighter;Mortal Kombat;Resident Evil;Pong;Space Invaders;Wii Sports;Mario Kart;Blue shell;Animal Crossing;Tom Nook;Pokémon;Skyrim;World of Warcraft;League of Legends;Overwatch;Rocket League;Guitar Hero;Dance Dance Revolution;Candy Crush;Angry Birds;Flappy Bird;Portal;Elden Ring;God of War;Red Dead Redemption;Stardew Valley;Final Fantasy;Boss fight;Speedrun;Rage quit;Lag;Loot box`],
+["anime","Anime",`Goku;Vegeta;Naruto;Sasuke;Luffy;Zoro|Three swords, no sense of direction;Sailor Moon;Pikachu;Ash Ketchum;Totoro;Spirited Away;No-Face;Howl's Moving Castle;Kiki's Delivery Service;Ponyo;Princess Mononoke;Attack on Titan;Eren Yeager;Levi Ackerman;Death Note;Light Yagami;L|The detective from Death Note;Fullmetal Alchemist;One Punch Man;Saitama;My Hero Academia;Deku;Demon Slayer;Tanjiro;Nezuko;Jujutsu Kaisen;Gojo;Bleach;Hunter x Hunter;Cowboy Bebop;Neon Genesis Evangelion;Akira;Astro Boy;Yu-Gi-Oh!;Inuyasha;Spy x Family;Anya Forger;Chainsaw Man;Tokyo Ghoul;Haikyu!!;Dragon Ball;Super Saiyan;Kamehameha;Power of friendship;Training montage;Ninja run;Giant robot`]]],
+["Make some noise","#0a5f78",[
+["music","Music legends",`Beyoncé;Taylor Swift;Michael Jackson;Elvis Presley;Madonna;Freddie Mercury;David Bowie;Prince;Whitney Houston;Mariah Carey;Celine Dion;Lady Gaga;Rihanna;Adele;Ed Sheeran;Justin Bieber;Bruno Mars;Drake;Eminem;Jay-Z;Snoop Dogg;Dr. Dre;Tupac;The Notorious B.I.G.;Kendrick Lamar;Nicki Minaj;Cardi B;Billie Eilish;Harry Styles;Ariana Grande;Bad Bunny;Shakira;Bob Marley;Bob Dylan;Johnny Cash;Dolly Parton;Elton John;Paul McCartney;Mick Jagger;Ozzy Osbourne;Kurt Cobain;Jimi Hendrix;Stevie Wonder;Aretha Franklin;Tina Turner;Cher;ABBA;The Beatles;Queen;AC/DC;Metallica;Daft Punk;Spice Girls;Backstreet Boys;BTS;Chappell Roan;Sabrina Carpenter;Beethoven;Mozart`],
+["songs","Hum that tune",`Bohemian Rhapsody;Billie Jean;Dancing Queen;Sweet Caroline;Don't Stop Believin';Livin' on a Prayer;Eye of the Tiger;We Will Rock You;Wonderwall;Mr. Brightside;Smells Like Teen Spirit;Seven Nation Army;Hey Jude;Let It Be;Imagine;Thriller;Like a Virgin;I Will Always Love You;My Heart Will Go On;Baby One More Time;Wannabe;Everybody (Backstreet's Back);Bye Bye Bye;Hey Ya!;Crazy in Love;Single Ladies;Umbrella;Bad Romance;Rolling in the Deep;Shape of You;Uptown Funk;Shake It Off;Despacito;Old Town Road;Blinding Lights;Bad Guy;Gangnam Style;Macarena;Y.M.C.A.;Stayin' Alive;I Will Survive;Africa;Take On Me;Never Gonna Give You Up;Total Eclipse of the Heart;Let It Go;Hakuna Matata;Baby Shark;Happy Birthday;Jingle Bells;Lose Yourself;In da Club;Pink Pony Club;Espresso;Star Wars theme;Jaws theme`],
+["sounds","Sound effects",`Chainsaw;Ambulance;Rooster;Creaky door;Popcorn;Motorcycle;Snoring;Sneeze;Helicopter;Crying baby;Microwave;Lightsaber;Bacon frying;Dial-up internet;Horse;Balloon deflating;Fireworks;Coffee machine;Typewriter;Cat fight;Seagull;Thunderstorm;Toilet flush;Hiccups;Zipper;Golf swing;Dentist drill;Car alarm;Whoopee cushion;Steam train;Bubble wrap;Monkey;Beatboxing;Ping pong;Machine gun;Fire alarm;Dripping tap;Owl;Opening a soda;Printer;Robot;Chewbacca;Air horn;Bowling strike;Wolf howl;Elevator;Lawn mower;Frog;Record scratch;Slot machine`],
+["impress","Do an impression",`Arnold Schwarzenegger;Yoda;Darth Vader;Gollum;Batman;Borat;Austin Powers;Shrek;Homer Simpson;Elmo;Cookie Monster;Kermit the Frog;Scooby-Doo;Morgan Freeman;David Attenborough;Owen Wilson;Christopher Walken;Matthew McConaughey;Gordon Ramsay;Snoop Dogg;Sean Connery;Rocky Balboa;The Godfather;Forrest Gump;Jack Sparrow;The Terminator;Mario;Pirate;Cowboy;Surfer dude;Valley girl;Dracula;Santa Claus;Robot;Sports commentator;Flight attendant;Weather reporter;Movie trailer voice;Yoga teacher;Drill sergeant;Grandma;Football coach;Auctioneer;Ghost;Opera singer;Oprah Winfrey;Steve Irwin;The Queen of England;Siri;Your boss`]]],
+["Get physical","#b3400e",[
+["act","Act it out",`Walking a huge dog;Changing a diaper;Bungee jumping;Parallel parking;Moonwalking;Milking a cow;Ironing a shirt;Fighting a shark;Taking a selfie;Losing a contact lens;Walking on hot sand;Eating spaghetti;Giving birth;Proposing;Threading a needle;Stuck in an elevator;Sumo wrestling;Riding a mechanical bull;Putting on tight jeans;Being chased by bees;Conducting an orchestra;Hula hooping;Directing traffic;Brain freeze;Sneaking in late;Karate chop;Sunburn;Rock climbing;Swimming the butterfly;Playing the harp;Assembling furniture;Stepping on LEGO;Slipping on ice;Shaving;Waxing;Tightrope walking;Air guitar;Catching a fish;Doing the splits;Waking up late;Flying a kite;Blowing out candles;Carrying a couch upstairs;Texting while walking;Trying to stay awake;Opening a stuck jar;Limbo;Being a mime;Skydiving;Eating something too hot`],
+["sports","Sports and athletes",`Michael Jordan;LeBron James;Serena Williams;Lionel Messi;Cristiano Ronaldo;Usain Bolt;Muhammad Ali;Tiger Woods;Tom Brady;Simone Biles;Michael Phelps;Roger Federer;Rafael Nadal;David Beckham;Pelé;Wayne Gretzky;Babe Ruth;Mike Tyson;Tony Hawk;Shaquille O'Neal;Kobe Bryant;Stephen Curry;Caitlin Clark;Shohei Ohtani;Patrick Mahomes;Lewis Hamilton;Conor McGregor;Giannis Antetokounmpo;Basketball;Baseball;Soccer;Tennis;Golf;Boxing;Bowling;Curling;Surfing;Skateboarding;Fencing;Archery;Gymnastics;Synchronized swimming;Pole vault;Javelin;Rugby;Cricket;Ice hockey;Badminton;Dodgeball;Water polo;Rowing;Wrestling;Slam dunk;Penalty kick;Home run;Hat trick;Red card;The Olympics;Super Bowl;World Cup`],
+["jobs","Jobs",`Firefighter;Astronaut;Dentist;Hairdresser;Lifeguard;Plumber;Magician;Farmer;Pilot;Chef;Waiter;Detective;Judge;Surgeon;Nurse;Teacher;Librarian;Mail carrier;Bus driver;Electrician;Tattoo artist;DJ;Barista;Bartender;Zookeeper;Beekeeper;Butcher;Baker;Florist;Stuntman;Ballet dancer;Clown;Photographer;Paparazzi;Lawyer;Politician;Spy;Bodyguard;Personal trainer;Yoga instructor;Archaeologist;Marine biologist;Weather forecaster;Referee;Tour guide;Flight attendant;Fortune teller;Taxi driver;Security guard;Window cleaner;Lumberjack;Carpenter;Blacksmith;Wedding planner;Dog walker;Influencer;Undertaker;Chimney sweep;Sommelier;Mechanic`]]],
+["The whole world","#22579c",[
+["animals","Animals",`Elephant;Giraffe;Penguin;Kangaroo;Octopus;Sloth;Flamingo;Crocodile;Hippopotamus;Porcupine;Skunk;Raccoon;Platypus;Peacock;Ostrich;Dolphin;Great white shark;Jellyfish;Seahorse;Blue whale;Lobster;Snail;Butterfly;Bumblebee;Mosquito;Tarantula;Scorpion;Praying mantis;Chameleon;Rattlesnake;Tortoise;Frog;Owl;Bald eagle;Parrot;Woodpecker;Vulture;Bat;Gorilla;Chimpanzee;Koala;Panda;Polar bear;Wolf;Fox;Hedgehog;Squirrel;Beaver;Otter;Walrus;Camel;Llama;Zebra;Rhinoceros;Cheetah;Lion;Hyena;Meerkat;Armadillo;Honey badger;Capybara;Axolotl;Chihuahua;Dachshund;Goldfish`],
+["places","Countries and cities",`Japan;Brazil;Egypt;Australia;Iceland;Italy;France;Greece;Mexico;India;China;Canada;Russia;Kenya;South Africa;Jamaica;Cuba;Switzerland;Ireland;Scotland;Germany;Spain;Norway;Thailand;Argentina;Peru;Morocco;Turkey;Madagascar;New Zealand;South Korea;Netherlands;New York;Paris;London;Tokyo;Rome;Las Vegas;Miami;Los Angeles;Chicago;New Orleans;Sydney;Rio de Janeiro;Venice;Barcelona;Amsterdam;Dubai;Hong Kong;Singapore;Istanbul;Athens;Berlin;Hawaii;Alaska;Texas;Antarctica;Bermuda Triangle;Vatican City;Bali`],
+["marks","Landmarks",`Eiffel Tower;Statue of Liberty;Great Wall of China;Pyramids of Giza;The Sphinx;Big Ben;Colosseum;Leaning Tower of Pisa;Taj Mahal;Sydney Opera House;Mount Rushmore;Stonehenge;Golden Gate Bridge;Grand Canyon;Niagara Falls;Mount Everest;Machu Picchu;Christ the Redeemer;The Louvre;Buckingham Palace;The White House;Empire State Building;Times Square;Hollywood Sign;Burj Khalifa;Tower Bridge;London Eye;Acropolis;Petra;Easter Island heads;Mount Fuji;Great Barrier Reef;Amazon Rainforest;Sahara Desert;Dead Sea;Loch Ness;Area 51;Alcatraz;Yellowstone;Old Faithful;Disneyland;Central Park;Brooklyn Bridge;Notre-Dame;Sagrada Família;Red Square;Angkor Wat;Victoria Falls;Pompeii;Space Needle`],
+["history","History's biggest names",`Cleopatra;Julius Caesar;Napoleon;Albert Einstein;Isaac Newton;Leonardo da Vinci;Mona Lisa;Shakespeare;Abraham Lincoln;George Washington;Martin Luther King Jr.;Rosa Parks;Nelson Mandela;Gandhi;Joan of Arc;Queen Victoria;King Henry VIII;Marie Antoinette;King Tut;Genghis Khan;Alexander the Great;Christopher Columbus;Marie Curie;Charles Darwin;Galileo;Nikola Tesla;Thomas Edison;The Wright Brothers;Amelia Earhart;Neil Armstrong;Winston Churchill;Frida Kahlo;Vincent van Gogh;Pablo Picasso;Michelangelo;Sigmund Freud;Socrates;Marco Polo;Blackbeard;Al Capone;Houdini;Marilyn Monroe;Charlie Chaplin;Princess Diana;Harriet Tubman;Benjamin Franklin;Florence Nightingale;Jane Austen;Mozart;Rasputin;Pocahontas;Sherlock Holmes|Fictional, but try telling London that`],
+["food","Food and drink",`Pizza;Sushi;Tacos;Spaghetti;Cheeseburger;Hot dog;Pancakes;Ice cream;Popcorn;Pineapple;Banana;Watermelon;Avocado toast;Guacamole;Hummus;Falafel;Kebab;Croissant;Baguette;Bagel;Donut;Birthday cake;Apple pie;Cheesecake;Tiramisu;Brownie;Marshmallow;Peanut butter;Jelly beans;Cotton candy;Pickles;Garlic bread;Lasagna;Mac and cheese;Ramen;Dumplings;Curry;Paella;Fish and chips;Fried chicken;Lobster;Oysters;Caviar;Scrambled eggs;Bacon;Omelette;French fries;Ketchup;Hot sauce;Wasabi;Coconut;Artichoke;Broccoli;Espresso;Bubble tea;Margarita;Champagne;Milkshake;Orange juice;Kombucha;Tofu;Fondue;Gingerbread man;Key lime pie`]]],
+["Party trouble","#a81e53",[
+["sayings","Sayings",`Break the ice;Piece of cake;Spill the beans;Raining cats and dogs;Let the cat out of the bag;Bite the bullet;Break a leg;Hit the road;Cold feet;Under the weather;The elephant in the room;Beating around the bush;Kill two birds with one stone;Don't cry over spilled milk;When pigs fly;Costs an arm and a leg;Once in a blue moon;Bull in a china shop;Cat got your tongue;Barking up the wrong tree;Butterflies in your stomach;Couch potato;Hold your horses;Hit the nail on the head;Pulling your leg;Skeleton in the closet;Storm in a teacup;The early bird gets the worm;Apple of my eye;Bigger fish to fry;Burning the midnight oil;Cry wolf;Head in the clouds;Jump on the bandwagon;Kick the bucket;Let sleeping dogs lie;Monkey business;Needle in a haystack;Off the hook;Playing with fire;Put a sock in it;Rock the boat;Saved by the bell;Throw in the towel;Tip of the iceberg;Walking on eggshells;Wild goose chase;You can't have your cake and eat it too;Off the top of my head;Third time's the charm`],
+["awkward","Awkward moments",`Waving at a stranger;Calling the teacher "Mom";Walking in on someone;Spinach in your teeth;Toilet paper on your shoe;Forgetting someone's name;Accidental reply-all;Liking an old photo;Fly is down;Third wheel;Bad haircut;Pushing a pull door;Laughing at a funeral;Tripping in public;Autocorrect fail;Pocket dial;Running into your ex;Meeting the parents;Tinder date;Karaoke disaster;Sweaty handshake;Elevator small talk;Wrong bathroom;Still on mute;Card declined;Voice crack;Wearing the same outfit;Double-dipping;Clogged toilet;Stomach growling;Going in for a hug, getting a handshake;Snorting while laughing;Falling asleep on a stranger;Photobomb;Food poisoning;Losing your swimsuit;Singing with headphones on;Hangover;Bad gift;Group chat screenshot;Drunk text;Farting in yoga;Awkward silence;Surprise party ruined;Meeting your boss at the beach;Being caught gossiping;Walk of shame;Wrong name in bed;Talking to a mannequin;Getting stuck in clothes`],
+["net","Internet and memes",`Rickroll;Doge;Grumpy Cat;Distracted Boyfriend;Ice Bucket Challenge;Harlem Shake;Selfie stick;Hashtag;Influencer;Unboxing video;Podcast;Clickbait;Emoji;Going viral;Troll;Catfishing;Ghosting;Swipe right;Group chat;Read receipts;Wi-Fi password;Incognito mode;Doomscrolling;Dad joke;Mukbang;ASMR;Livestream;Skibidi Toilet;Rizz;Delulu;Side-eye;Girl dinner;Touch grass;Main character energy;Red flag;Plot twist;OK boomer;Karen;Planking;Mannequin Challenge;Dabbing;The floss;Charlie Bit My Finger;Keyboard Cat;Nyan Cat;Double Rainbow;Success Kid;Hide the Pain Harold;Woman yelling at a cat;"This is fine" dog;Deepfake;Chatbot;QR code;CAPTCHA;Forgotten password`],
+["y2k","90s and 2000s nostalgia",`Tamagotchi;Furby;Game Boy;Walkman;Pokémon cards;Beanie Babies;Slinky;Yo-yo;Blockbuster Video;VHS tape;Floppy disk;MSN Messenger;Myspace;Flip phone;Nokia 3310;Snake;iPod;Burned CD;Dial-up internet;Limewire;Napster;Low-rise jeans;Frosted tips;Butterfly clips;Velour tracksuit;Crocs;Heelys;Razor scooter;Trapper Keeper;Gel pens;Lisa Frank;Slap bracelet;Pogs;Tickle Me Elmo;Super Soaker;Polly Pocket;Bratz dolls;Bop It;Etch A Sketch;Neopets;Club Penguin;Webkinz;Livestrong bracelet;Disposable camera;Overhead projector;Lava lamp;Inflatable furniture;Spice Girls;Boy bands;Macarena;Saved by the Bell;Power Rangers;Teletubbies;Space Jam;Y2K bug;Ringtone;Away message;Chain email`],
+["myth","Myths and monsters",`Dragon;Unicorn;Mermaid;Vampire;Werewolf;Bigfoot;Loch Ness Monster;Yeti;Medusa;Zeus;Poseidon;Hades;Thor;Hercules;Achilles;Cupid;Minotaur;Centaur;Cyclops;Pegasus;Phoenix;Kraken;Griffin;Sphinx;Fairy;Leprechaun;Goblin;Troll;Ogre;Witch;Wizard;Ghost;Genie;Giant;Gnome;Elf;Banshee;Grim Reaper;Headless Horseman;Chupacabra;Mothman;Tooth Fairy;Bogeyman;Trojan Horse;Atlantis;Excalibur;King Arthur;Robin Hood;Pandora's box;Fountain of Youth;Midas touch;Cerberus;Zombie;Alien abduction;Crop circles`]]],
+["For everyone","#376b1c",[
+["kids","Easy mode for kids",`Cat;Dog;Cow;Pig;Duck;Monkey;Lion;Elephant;Rabbit;Fish;Bird;Snake;Apple;Banana;Pizza;Ice cream;Cookie;Carrot;Birthday cake;Ball;Bike;Car;Train;Airplane;Boat;Fire truck;Sun;Moon;Star;Rainbow;Snowman;Rain;Tree;Flower;House;Bed;Chair;Toothbrush;Bath;Shoes;Hat;Glasses;Baby;Grandma;Princess;Pirate;Superhero;Robot;Dinosaur;Dragon;Teddy bear;Balloon;Kite;Swing;Slide;Book;Pencil;Drum;Guitar;School bus`],
+["house","Around the house",`Toaster;Vacuum cleaner;Washing machine;Remote control;Toilet brush;Shower curtain;Light bulb;Pillow;Alarm clock;Can opener;Frying pan;Rolling pin;Blender;Whisk;Fridge magnet;Dishwasher;Doorbell;Doormat;Stapler;Scissors;Duct tape;Hammer;Screwdriver;Ladder;Umbrella;Mirror;Hair dryer;Toothpaste;Bathroom scale;Laundry basket;Coat hanger;Candle;Fireplace;Ceiling fan;Air conditioner;Piggy bank;Junk drawer;Extension cord;Garden hose;Lawn mower;Trash can;Recycling bin;Sofa;Rocking chair;Bunk bed;Bookshelf;Curtains;Cheese grater;Corkscrew;Ice cube tray;Tupperware;Plunger;Smoke detector;Welcome mat;Houseplant;Nail clippers;Sleeping bag;Phone charger`],
+["holiday","Holidays and parties",`Santa Claus;Rudolph;Christmas tree;Mistletoe;Gingerbread house;Candy cane;The Grinch;Ugly sweater;Snowball fight;Elf on the Shelf;Secret Santa;Fruitcake;Eggnog;Menorah;Dreidel;Kwanzaa;Diwali;Lunar New Year;Eid;New Year's Eve;Countdown;Fireworks;Midnight kiss;New Year's resolution;Valentine's Day;Cupid;Box of chocolates;St. Patrick's Day;Leprechaun;Easter Bunny;Egg hunt;April Fools' Day;Mother's Day;Cinco de Mayo;Fourth of July;Barbecue;Halloween;Trick or treat;Jack-o'-lantern;Costume party;Thanksgiving;Turkey;Pumpkin pie;Black Friday;Birthday party;Piñata;Pin the tail on the donkey;Musical chairs;Wedding;First dance;Bouquet toss;Bachelorette party;Baby shower;Graduation;Mardi Gras;Bouncy castle;Party hat;Karaoke;Conga line;Regifting`]]]
+];
+</script>
+<script>
+{
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>'&#'+c.charCodeAt(0)+';');
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem('dome.'+k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem('dome.'+k,JSON.stringify(v))}catch(e){}}};
+const parse=(txt,sep)=>txt.split(sep).map((c)=>{const [w,...h]=c.split('|');return {w:w.trim(),hint:h.join('|').trim()}}).filter((c)=>c.w);
+const PACKS=CATS.flatMap(([cat,color,list])=>list.map(([id,name,txt])=>({id,name,cat,color,cards:parse(txt,';')})));
+const touch=matchMedia('(pointer:coarse)').matches, calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- saved state ---------- */
+const S=Object.assign({control:touch?'tilt':'tap',time:60,rule:'yell',teams:0,rounds:3,bonus:true,gold:true,passCost:0,hints:true,sens:'normal',flip:false,sound:true,names:['Team Red','Team Gold','Team Blue','Team Green']},store.get('settings',{}));
+let mine=store.get('mine',[]), picked=new Set(store.get('picked',['dexter'])), seen=new Set(store.get('seen',[])), match=store.get('match',null);
+const save=()=>{store.set('settings',S);store.set('mine',mine);store.set('picked',[...picked]);store.set('seen',[...seen]);store.set('match',match)};
+const allPacks=()=>[...mine.map((p)=>({...p,cat:'Your packs',color:'#26120b',cards:parse(p.text,'\n')})),...PACKS];
+const chosen=()=>allPacks().filter((p)=>picked.has(p.id));
+
+/* ---------- sound (synthesized) ---------- */
+let ac=null;
+function wakeAudio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+function tone(f,t=0,d=.15,type='triangle',v=.25,to=f){
+  if(!S.sound||!ac)return; const o=ac.createOscillator(),g=ac.createGain(),a=ac.currentTime+t;
+  o.type=type;o.frequency.setValueAtTime(f,a);o.frequency.exponentialRampToValueAtTime(to,a+d);
+  g.gain.setValueAtTime(v,a);g.gain.exponentialRampToValueAtTime(.001,a+d);o.connect(g).connect(ac.destination);o.start(a);o.stop(a+d+.02);
+}
+const sfx={got(){[660,880,1320].forEach((f,i)=>tone(f,i*.07,.2))},pass(){tone(420,0,.28,'sawtooth',.13,140)},tick(){tone(1000,0,.06,'square',.12)},beep(){tone(520,0,.14)},start(){tone(1040,0,.4)},
+  gold(){[784,988,1175,1568].forEach((f,i)=>tone(f,i*.08,.3))},over(){tone(196,0,.9,'sawtooth',.25,92);tone(147,.05,.9,'square',.15,73)},win(){[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,i*.13,.3))}};
+const buzz=(p)=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+
+/* ---------- home ---------- */
+function drawPacks(){
+  const by={}; for(const p of allPacks())(by[p.cat]=by[p.cat]||[]).push(p);
+  const tile=(p)=>`<div><button class="pack" style="--c:${p.color};width:100%" data-pack="${esc(p.id)}" aria-pressed="${picked.has(p.id)}"><b>${esc(p.name)}</b><span>${p.cards.slice(0,3).map((c)=>esc(c.w)).join(', ')}</span><small>${p.cards.length} cards</small><i></i></button>${p.text!=null?`<button class="edit" data-edit="${esc(p.id)}">Edit</button>`:''}</div>`;
+  $('packs').innerHTML='<p><b>Pick as many packs as you like.</b> They get shuffled together.</p>'+
+    ['Dexter',...Object.keys(by).filter((k)=>k!=='Dexter'&&k!=='Your packs')].map((k)=>`<h2>${k}</h2><div class="grid">${by[k].map(tile).join('')}</div>`).join('')+
+    `<h2>Your packs</h2><div class="grid">${(by['Your packs']||[]).map(tile).join('')}<button class="pack new" id="newPack"><b>Make a pack</b><span>Inside jokes, coworkers, your whole family</span></button></div>`;
+  drawBar();
+}
+function drawBar(){
+  const c=chosen(),n=c.reduce((a,p)=>a+p.cards.length,0);
+  $('picked').textContent=!c.length?'Pick a pack to start':(c.length<3?c.map((p)=>p.name).join(' + '):c.length+' packs mixed')+`, ${n} cards, ${S.time} seconds`+(S.teams?`, ${S.teams} teams`:'');
+  $('playBtn').disabled=!c.length; $('playBtn').style.opacity=c.length?1:.5;
+}
+$('packs').onclick=(e)=>{
+  const p=e.target.closest('[data-pack]'),ed=e.target.closest('[data-edit]');
+  if(p){const id=p.dataset.pack;picked.has(id)?picked.delete(id):picked.add(id);p.setAttribute('aria-pressed',picked.has(id));save();drawBar()}
+  else if(ed)openPack(ed.dataset.edit); else if(e.target.closest('#newPack'))openPack(null);
+};
+$('rndBtn').onclick=()=>{const pool=allPacks().map((p)=>p.id);shuffle(pool);picked=new Set(pool.slice(0,3));save();drawPacks();toast('Mixed: '+chosen().map((p)=>p.name).join(', '))};
+$('howBtn').onclick=()=>$('howDlg').showModal();
+$('optBtn').onclick=()=>{drawOpts();$('optDlg').showModal()};
+document.querySelectorAll('[data-close]').forEach((b)=>b.onclick=()=>b.closest('dialog').close());
+const HERO=[['Dexter Morgan','Blood guy!','Lives in Miami!'],['Penguin','It waddles!','Tuxedo bird!'],['Titanic','Big boat!','Iceberg!'],['Moonwalking','Backwards!','Hee hee!'],['Plunger','Bathroom!','Emergency!'],['Dracula','Hates garlic!','Bites necks!']];
+let hi=0; if(!calm)setInterval(()=>{if($('home').hidden||document.hidden)return;const [w,a,b]=HERO[hi=(hi+1)%HERO.length];$('heroWord').textContent=w;$('heroA').textContent=a;$('heroB').textContent=b},3200);
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,5000)}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function show(id){for(const s of ['home','stage','results','board'])$(s).hidden=s!==id;document.body.style.overflow=id==='home'?'':'hidden';if(id!=='stage')$(id).scrollTop=0}
+
+/* ---------- options ---------- */
+const OPTS=[
+ ['control','Answer by',[['tilt','Tilting'],['tap','Tapping']],'Tilt works in Safari or Chrome on a phone, not inside the Claude app.'],
+ ['time','Round length',[[30,'30 s'],[60,'60 s'],[90,'90 s'],[120,'2 min'],[180,'3 min']]],
+ ['rule','How friends give clues',[['yell','Yell anything'],['act','Act it out'],['one','One word each'],['noise','Noises only'],['chaos','Chaos: new rule every card']]],
+ ['teams','Teams',[[0,'Just play'],[2,'2 teams'],[3,'3 teams'],[4,'4 teams']]],
+ ['rounds','Turns per team',[[1,'1'],[2,'2'],[3,'3'],[5,'5']]],
+ ['passCost','Passing costs',[[0,'Nothing'],[3,'3 seconds'],[5,'5 seconds']]],
+ ['bonus','Streak bonus, +5 s for five in a row',[[true,'On'],[false,'Off']]],
+ ['gold','Gold cards, worth 3',[[true,'On'],[false,'Off']]],
+ ['hints','Hints under the word',[[true,'Show'],[false,'Hide']]],
+ ['sens','Tilt needed',[['easy','A little'],['normal','Normal'],['hard','A lot']]],
+ ['flip','Tilt direction',[[false,'Down is right'],[true,'Up is right']]],
+ ['sound','Sound',[[true,'On'],[false,'Off']]]];
+function drawOpts(){
+  $('opts').innerHTML=OPTS.filter(([k])=>k!=='rounds'||S.teams).map(([k,l,vs,n])=>`<div class="lab" id="l-${k}">${l}</div><div class="seg" role="radiogroup" aria-labelledby="l-${k}">${vs.map(([v,t],i)=>`<button role="radio" data-k="${k}" data-i="${i}" aria-checked="${S[k]===v}">${t}</button>`).join('')}</div>${n?`<p class="note">${n}</p>`:''}`).join('');
+  $('teamNames').innerHTML=S.teams?'<div class="lab">Team names</div>'+S.names.slice(0,S.teams).map((n,i)=>`<input type="text" id="team${i}" aria-label="Team ${i+1} name" maxlength="24" value="${esc(n)}" style="margin-bottom:8px">`).join(''):'';
+}
+$('opts').onclick=(e)=>{const b=e.target.closest('[data-k]');if(!b)return;const {k,i}=b.dataset;S[k]=OPTS.find((o)=>o[0]===k)[2][i][0];
+  if(k==='teams'||k==='rounds')match=null;save();drawOpts();drawBar();document.querySelector(`[data-k=${k}][data-i="${i}"]`).focus()};
+$('teamNames').oninput=(e)=>{const i=+e.target.id.slice(4);S.names[i]=e.target.value||'Team '+(i+1);save()};
+$('forget').onclick=()=>{seen.clear();save();toast('Every card is back in the deck.');$('optDlg').close()};
+
+/* ---------- custom packs ---------- */
+let editing=null;
+function openPack(id){editing=mine.find((p)=>p.id===id)||null;$('pName').value=editing?editing.name:'';$('pWords').value=editing?editing.text:'';$('pDel').hidden=!editing;$('packDlg').showModal()}
+$('pSave').onclick=()=>{const text=$('pWords').value,n=parse(text,'\n').length;if(!n){$('pWords').focus();return toast('Add at least one word.')}
+  const p={id:editing?editing.id:'my'+Date.now(),name:$('pName').value.trim()||'My pack',text};
+  if(editing)mine=mine.map((m)=>m.id===p.id?p:m);else{mine.push(p);picked.add(p.id)}save();drawPacks();$('packDlg').close();toast(`Saved ${p.name} with ${n} cards.`)};
+$('pDel').onclick=()=>{mine=mine.filter((m)=>m!==editing);picked.delete(editing.id);save();drawPacks();$('packDlg').close()};
+
+/* ---------- tilt ----------
+   The page sits in a frame, so claude.ai has to delegate motion (the "motion" capability), then iOS asks too.
+   up = which way is up in the phone's own axes. up.z: screen to ceiling = 1, screen upright = 0, screen to floor = -1. */
+let up=null, listening=false, perms=null, allowed='';
+if(window.claude&&claude.use)claude.use('permissions').then(async(p)=>{perms=p;if(p)allowed=await p.state('motion')}).catch(()=>{});
+function onOrient(e){
+  if(e.beta==null||e.gamma==null)return; const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180;
+  up={x:-Math.cos(b)*Math.sin(g),y:Math.sin(b),z:Math.cos(b)*Math.cos(g)}; tilt();
+}
+const wait=(ms)=>new Promise((r)=>setTimeout(r,ms));
+async function enableTilt(){
+  if(up)return true; if(!('DeviceOrientationEvent' in window))return false;
+  let asked=false;
+  if(allowed==='unavailable')return false;
+  if(perms&&allowed!=='granted'){asked=true;try{sessionStorage.setItem('dome.asked','1')}catch(e){}try{await perms.request(['motion']);allowed=await perms.state('motion')}catch(e){}} // allowing reloads the page
+  try{const M=[window.DeviceMotionEvent,window.DeviceOrientationEvent].find((x)=>x&&x.requestPermission);if(M&&await M.requestPermission()==='denied')return false}
+  catch(e){return asked&&allowed==='granted'?'again':false} // iOS only asks straight from a tap, and the wait used this one up
+  if(!listening){addEventListener('deviceorientation',onOrient);listening=true}
+  for(let i=0;i<12&&!up;i++)await wait(100);
+  return !!up;
+}
+try{if(sessionStorage.getItem('dome.asked')){sessionStorage.removeItem('dome.asked');toast('Motion access updated. Press Play to start.')}}catch(e){}
+
+/* ---------- a round ---------- */
+const RULES={yell:'Yell anything',act:'Act it out, no talking',one:'One word each',noise:'Noises only'};
+const CHAOS=[...Object.values(RULES),'Whisper it','Sing your clues','Wrong answers only','Speak like a pirate','One hand on your nose','Only questions','Slow motion','Movie trailer voice'];
+const LIMIT={easy:.45,normal:.62,hard:.8};
+let R=null, lock=null, starting=false;
+function layout(){
+  const w=innerWidth,h=innerHeight,s=$('stage'); let turn=0;
+  if(h>w&&touch){turn=90;if(up&&R){if(R.turn==null&&Math.abs(up.z)<.5)R.turn=Math.abs(up.y)>Math.abs(up.x)?0:up.x>0?90:-90;if(R.turn!=null)turn=R.turn}}
+  s.style.width=(turn?h:w)+'px';s.style.height=(turn?w:h)+'px';s.style.setProperty('--turn',turn+'deg');fit();
+}
+function fit(){
+  const w=$('word'),m=$('mid');if($('stage').hidden||!w.textContent)return;
+  const W=m.clientWidth*.9,H=m.clientHeight-($('hint').offsetHeight?$('hint').offsetHeight+14:0);
+  let lo=20,hi=Math.max(24,Math.min(H,260));
+  while(hi-lo>1){const f=(lo+hi)/2;w.style.fontSize=f+'px';(w.scrollWidth<=W+1&&w.offsetHeight<=H)?lo=f:hi=f}
+  w.style.fontSize=lo+'px';
+}
+addEventListener('resize',()=>{if(!$('stage').hidden)layout()});
+if(document.fonts)document.fonts.ready.then(fit);
+function face(word,hint='',cls='',rule=''){$('word').textContent=word;$('hint').textContent=hint;$('hint').hidden=!hint;$('stage').className=cls;$('rule').textContent=rule;$('rule').hidden=!rule;fit()}
+function makeDeck(){
+  const m=new Map();for(const p of chosen())for(const c of p.cards)if(!m.has(c.w))m.set(c.w,c);
+  let d=[...m.values()].filter((c)=>!seen.has(c.w));
+  if(!d.length){for(const w of m.keys())seen.delete(w);d=[...m.values()]}
+  return shuffle(d);
+}
+async function begin(){
+  if(starting||!chosen().length)return; starting=true; wakeAudio();
+  let tilting=false;
+  if(S.control==='tilt'){tilting=await enableTilt();if(tilting==='again'){starting=false;return toast('Almost there. Press Play once more to turn on tilt.')}if(!tilting)toast('Tilt isn\'t available here, so this round uses taps. For tilt, open the link in Safari or Chrome.')}
+  starting=false;
+  if(S.teams&&(!match||match.scores.length!==S.teams||match.turn>=S.teams*S.rounds))match={scores:Array(S.teams).fill(0),turn:0};
+  R={phase:'ready',tilting,deck:makeDeck(),log:[],streak:0,best:0,left:S.time,last:performance.now(),armed:true,level:0,turn:null};
+  save();show('stage');
+  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then((l)=>lock=l,()=>{})}catch(e){}
+  $('score').textContent=S.teams?S.names[match.turn%S.teams]:'';$('clock').textContent='';$('clock').className='';$('fl').textContent='';$('fr').textContent='';
+  face('Phone on your dome',tilting?`Screen facing your friends. Nod ${S.flip?'up':'down'} when you get it, ${S.flip?'down':'up'} to pass. Starts when the phone is upright, or tap.`:'Tap to start, then lift it up, screen facing your friends. Left hand taps when you get it, right hand to pass.','',S.rule==='chaos'?'Chaos rules':RULES[S.rule]);
+  layout();requestAnimationFrame(loop);
+}
+function countdown(){if(R.phase!=='ready')return;R.phase='count';R.n=R.tilting?3:5;R.cd=0;R.last=performance.now()}
+function next(){
+  if(!R.deck.length)R.deck=makeDeck();
+  const c=R.deck.pop();R.card=c;R.t0=R.left;R.phase='play';seen.add(c.w);
+  R.gold=S.gold&&R.log.length>1&&Math.random()<.12;
+  const rule=S.rule==='chaos'?CHAOS[Math.random()*CHAOS.length|0]:RULES[S.rule];
+  $('fl').textContent=R.tilting?'':'Pass';$('fr').textContent=R.tilting?'':'Got it';
+  face(c.w,S.hints?c.hint:'',R.gold?'gold':'',(R.gold?'Gold card, 3 points. ':'')+rule);if(R.gold)sfx.gold();
+  $('score').textContent=points(R.log);
+}
+const points=(log)=>log.reduce((a,c)=>a+(c.res==='got'?(c.gold?3:1):0),0);
+function answer(ok){
+  if(!R||R.phase!=='play')return;
+  R.log.push({w:R.card.w,res:ok?'got':'pass',gold:R.gold,t:R.t0-R.left});R.phase='flash';R.flash=.7;
+  let msg=ok?'Got it!':'Pass',sub='';
+  if(ok){R.streak++;R.best=Math.max(R.best,R.streak);if(S.bonus&&R.streak%5===0){R.left+=5;msg=R.streak+' in a row!';sub='+5 seconds'}sfx.got();buzz(60)}
+  else{R.streak=0;if(S.passCost){R.left=Math.max(0,R.left-S.passCost);sub=`Minus ${S.passCost} seconds`}sfx.pass();buzz([30,40,30])}
+  $('fl').textContent=$('fr').textContent='';$('score').textContent=points(R.log);face(msg,sub,ok?'got':'pass');
+}
+function tilt(){
+  if(!R||!R.tilting||R.phase==='paused')return; const z=up.z,lim=LIMIT[S.sens];
+  if(R.phase==='play'&&R.armed&&Math.abs(z)>lim){R.armed=false;answer((z<0)!==S.flip)}
+  else if(!R.armed&&Math.abs(z)<lim*.55)R.armed=true;
+}
+function press(ok){if(!R)return;if(R.phase==='ready')countdown();else if(R.phase==='play')answer(ok);else if(R.phase==='flash'&&R.flash<=0){R.armed=true}}
+$('zGot').onpointerdown=(e)=>{e.preventDefault();press(true)};$('zPass').onpointerdown=(e)=>{e.preventDefault();press(false)};
+for(const [z,ok] of [['zGot',true],['zPass',false]])$(z).onclick=(e)=>{if(e.detail===0)press(ok)}; // keyboard and assistive clicks
+addEventListener('keydown',(e)=>{if($('stage').hidden||!R||document.querySelector('dialog[open]'))return;
+  if(e.key==='ArrowDown'){e.preventDefault();press(true)}else if(e.key==='ArrowUp'){e.preventDefault();press(false)}else if(e.key==='Escape'){e.preventDefault();pause()}else if(e.key===' '&&R.phase==='ready'){e.preventDefault();countdown()}});
+function loop(now){
+  if(!R||R.phase==='done')return;
+  const dt=Math.min(.25,(now-R.last)/1000);R.last=now;if(dt>0)step(dt);
+  if(R&&R.phase!=='done')requestAnimationFrame(loop);
+}
+function step(dt){
+  if(R.phase==='paused')return;
+  if(R.phase==='ready'){if(R.tilting){R.level=Math.abs(up.z)<.4?R.level+dt:0;if(R.level>1)countdown()}return}
+  if(R.phase==='count'){R.cd-=dt;if(R.cd<=0){if(R.n===0){sfx.start();layout();R.armed=!R.tilting||Math.abs(up.z)<LIMIT[S.sens];next();return}face(String(R.n),'','',S.rule==='chaos'?'Chaos rules':RULES[S.rule]);layout();sfx.beep();R.n--;R.cd=1}return}
+  if(R.phase==='over'){R.flash-=dt;if(R.flash<=0)finish();return}
+  const was=Math.ceil(R.left);R.left-=dt;const s=Math.max(0,Math.ceil(R.left));
+  if(s!==was&&s<=5&&s>0)sfx.tick();
+  const txt=s>=60?`${s/60|0}:${String(s%60).padStart(2,'0')}`:String(s);if($('clock').textContent!==txt){$('clock').textContent=txt;$('clock').className=s<=10?'low':''}
+  if(R.left<=0){if(R.phase==='play')R.log.push({w:R.card.w,res:'time',gold:R.gold,t:R.t0});R.phase='over';R.flash=1.8;$('fl').textContent=$('fr').textContent='';sfx.over();buzz([200,80,300]);face('Time!','','over');return}
+  if(R.phase==='flash'){R.flash-=dt;if(R.flash<=0){if(R.armed)next();else if(!$('hint').textContent.startsWith('Level'))face($('word').textContent,'Level the phone for the next card, or tap',$('stage').className)}}
+}
+function pause(){if(!R||R.phase==='paused'||R.phase==='over'||R.phase==='done')return;R.was=R.phase;R.phase='paused';$('pauseDlg').showModal()}
+function unpause(){if(R&&R.phase==='paused'){R.phase=R.was;R.last=performance.now()}}
+$('pauseBtn').onclick=pause;$('resume').onclick=()=>$('pauseDlg').close();$('pauseDlg').addEventListener('close',unpause);
+$('quit').onclick=()=>{const played=R.log.length;R.was='done';R.phase='done';$('pauseDlg').close();played?finish():goHome()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!$('stage').hidden)pause()});
+function goHome(){R=null;release();show('home');drawPacks()}
+function release(){try{lock&&lock.release()}catch(e){}lock=null}
+
+/* ---------- results ---------- */
+function finish(){R.phase='done';release();save();show('results');drawResults()}
+function title(n,log){
+  const passes=log.filter((c)=>c.res==='pass').length;
+  if(n>=18)return 'Certified mind reader';if(R.best>=8)return 'Absolutely on fire';if(n>=12)return 'Big brain energy';if(passes>n&&passes>4)return 'Speed passer';if(n>=7)return 'Solid dome';if(n>=3)return 'Warming up';if(n>=1)return 'Blame the clues';return 'Empty dome';
+}
+function drawResults(){
+  const n=points(R.log),got=R.log.filter((c)=>c.res==='got'),fast=got.length?got.reduce((a,c)=>c.t<a.t?c:a):null;
+  $('rScore').textContent=n;$('rTitle').textContent=title(n,R.log);
+  $('rStats').textContent=`${got.length} right, ${R.log.filter((c)=>c.res==='pass').length} passed, best streak ${R.best}`+(fast?`. Fastest: ${fast.w} in ${Math.max(.1,fast.t).toFixed(1)} s`:'');
+  $('cards').innerHTML=R.log.map((c,i)=>`<li><button data-i="${i}" class="${c.res}"><span>${esc(c.w)}</span><em>${c.res==='got'?(c.gold?'Right, +3':'Right'):c.res==='pass'?'Passed':'Out of time'}</em></button></li>`).join('');
+  $('againBtn').textContent=S.teams?'Bank it':'Play again';
+}
+$('cards').onclick=(e)=>{const b=e.target.closest('[data-i]');if(!b)return;const c=R.log[b.dataset.i];c.res=c.res==='got'?'pass':'got';drawResults();document.querySelector(`#cards [data-i="${b.dataset.i}"]`).focus()};
+$('againBtn').onclick=()=>{if(!S.teams)return begin();match.scores[match.turn%S.teams]+=points(R.log);match.turn++;save();drawBoard();show('board')};
+$('rHome').onclick=goHome;
+function drawBoard(){
+  const end=match.turn>=S.teams*S.rounds,max=Math.max(...match.scores,1),top=S.names.slice(0,S.teams).filter((_,i)=>match.scores[i]===Math.max(...match.scores)),turn=match.turn%S.teams;
+  $('bTitle').textContent=end?(top.length>1?'It\'s a tie!':top[0]+' wins!'):'Pass the phone';
+  $('bSub').textContent=end?(top.length>1?top.join(' and ')+' share the crown.':'Bragging rights last until the next match.'):`Turn ${Math.floor(match.turn/S.teams)+1} of ${S.rounds}`;
+  $('teams').innerHTML=match.scores.map((s,i)=>`<div class="team${!end&&i===turn?' next':''}"><span>${esc(S.names[i])}</span><b>${s}</b><i style="width:${s/max*100}%"></i></div>`).join('');
+  $('nextBtn').textContent=end?'Rematch':'Start turn';if(end)sfx.win();
+}
+$('playBtn').onclick=$('nextBtn').onclick=begin;
+$('bHome').onclick=()=>{match=null;save();goHome()};
+
+window.__dome={PACKS,S,get R(){return R},step,answer,points};
+drawPacks();
+if(match&&S.teams&&match.turn>0&&match.turn<S.teams*S.rounds&&match.scores.length===S.teams){drawBoard();show('board')}
+}
+</script>
+</body>
+</html>

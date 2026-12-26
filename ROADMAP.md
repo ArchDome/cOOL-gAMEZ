@@ -75,6 +75,10 @@ This file is the work queue for Claude sessions, including unattended and schedu
 - [x] Better character models (more detailed bodies, faces and outfits per cast member).
 - [ ] Owner's recorded announcer clips (`npm run voice`), when the owner sends them.
 
+### Off the Dome
+- [x] Forehead charades with lots of word packs, including Dexter characters (owner's request, 2026-12-26).
+- [ ] Try tilting on a real iPhone and Android phone, then tune the "Tilt needed" thresholds.
+
 ## Questions for the owner
 
 (Unattended sessions add questions here instead of stopping.)
