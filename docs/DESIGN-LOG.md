@@ -4,6 +4,20 @@ Everything built in cOOL-gAMEZ, newest first. Screenshots live in `docs/img/`. R
 
 ---
 
+## 2026-12-29: Wyrmhook, a worm-riding game
+
+- **New game.** Hook a passing wyrm's ridge, get rolled up onto its back, steer it with two hooks, and be eaten at the World Tree.
+- **One simulation does everything.** Open flesh makes roll torque toward the top. The mount, the lean, the steering and the no-diving rule all follow from that.
+- **Found by testing:** a held hook must not track the pointer round the body, or the wyrm spins for ever. A wyrm is round, so wherever the mount leaves it becomes the new upright. Drags are hand-proportional, because raycasting them jumped near the silhouette.
+- **Look:** drawn at a third of the resolution and scaled up hard, flat toon colors, no textures.
+- Tested headlessly only. Feel, frame rate and sound on a real iPad are still to be checked.
+
+![Hooked, flesh to the sand](img/wyrm-mount.png)
+![Steering with both hooks](img/wyrm-ride.png)
+![The prize](img/wyrm-feast.png)
+
+---
+
 ## 2026-11-14: Character models
 
 - Each cast member is now dressed by `dressBody()` instead of being the same body recolored. They get their own skin tone on the head and hands, eyes, a three-stripe chest band in their flag colors, and legs with boots that swing while walking, kick while falling and trail while gliding.

@@ -20,6 +20,10 @@ It prints PASS/FAIL per check and exits non-zero on any failure.
 - `harness.js` is shared: it serves Three.js and cannon-es from local npm copies (cached in `tools/.libs/`), and can inject a fake claude.ai `room` capability. Use it for new game tests.
 - Real two-person play still needs two real devices. The fake friend only proves the logic.
 
+## Wyrmhook
+
+`npm run test:wyrm` checks mounting, hooking, steering, diving and slipping with real mouse and touch events and exact physics steps, then has `wyrm-pilot.js` ride both courses using only the hooks. `node tools/screenshots-wyrm.js` refreshes its screenshots.
+
 ## Bot AI: benchmark and training
 
 ```bash

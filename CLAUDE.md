@@ -8,6 +8,7 @@ Browser games, one folder per game. Each game is a single self-contained `index.
 | --- | --- | --- |
 | `roquet-royale/` | https://claude.ai/artifact/STGnGiFPmcQWjn5R3fE2v2 | 2D canvas, real-time multiplayer via the artifact `room` capability |
 | `skyhook-isles/` | https://claude.ai/artifact/UyJ73agkVdwAh8vXyqM3wp | 3D, Three.js 0.160 + cannon-es 0.20 from jsDelivr. Multiplayer via `room`, with client-side physics and shared poses |
+| `wyrmhook/` | https://claude.ai/artifact/4gYcfBCCDzQ4NY1a3k1uxR | 3D, Three.js 0.160, no physics engine: one custom roll simulation. Single player |
 
 When you change a game, republish to its existing artifact URL (pass the URL, or publish the same file path in the same session). Never create a second artifact for an existing game. Republishing reloads every open view, which drops players out of a live match, so say so when you ship an update.
 
@@ -35,7 +36,7 @@ Read `docs/DESIGN-PRINCIPLES.md` before designing any mechanic: say yes to the p
 
 ## Testing
 
-**Run `npm test` after every change to a game, and fix failures before publishing.** It runs `test-skyhook.js` and `test-maps.js` (every map plus the cup flow). For bot AI changes, also run `npm run bench-bots` (reproducible per-character spark counts) and keep or improve the total. `npm run train-bots [gens] [pop] [seconds] [character]` re-tunes `js/bot-params.js`. Run training on a **copy** of the repo (copy `skyhook-isles`, `tools` and `package.json` to a scratch folder and run it there) so you can keep working, then merge the winning set into the real `bot-params.js`, bench, test and publish. Evaluations are exactly reproducible (headless start, seeded randomness, simulation-only timers, full per-bot reset). Keep them that way: anything gameplay-relevant must advance only with simulation steps, never wall-clock time. The harness lives in `tools/` (see `tools/README.md`). New games should get their own `tools/test-<game>.js` built on `tools/harness.js`.
+**Run `npm test` after every change to a game, and fix failures before publishing.** It runs `test-wyrm.js`, `test-skyhook.js` and `test-maps.js` (every map plus the cup flow). For bot AI changes, also run `npm run bench-bots` (reproducible per-character spark counts) and keep or improve the total. `npm run train-bots [gens] [pop] [seconds] [character]` re-tunes `js/bot-params.js`. Run training on a **copy** of the repo (copy `skyhook-isles`, `tools` and `package.json` to a scratch folder and run it there) so you can keep working, then merge the winning set into the real `bot-params.js`, bench, test and publish. Evaluations are exactly reproducible (headless start, seeded randomness, simulation-only timers, full per-bot reset). Keep them that way: anything gameplay-relevant must advance only with simulation steps, never wall-clock time. The harness lives in `tools/` (see `tools/README.md`). New games should get their own `tools/test-<game>.js` built on `tools/harness.js`.
 
 
 - Check scripts parse: extract the `<script>` body and run `node --check`, or for module scripts write it to a `.mjs` file first.

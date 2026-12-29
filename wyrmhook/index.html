@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wyrmhook</title>
+<meta name="claude:search" content="A 3D worm-riding game. Hook the ridges of a giant burrowing Norse wyrm, peel them back so the soft flesh meets the sand, and the pulled section rolls up and carries you onto its back. Steer it through root arches to the World Tree, where winning means being eaten. Chunky pixel look, teal sky and coral dunes. Mouse, keyboard and touch. Similar to: Dune sandworm riding, Nidhogg.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Sometype+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: full-bleed pixelated canvas; readouts in the top corners, a hook gauge in each bottom corner, one line of coaching above them. */
+:root{--ink:#fff6d8;--dark:#2b1230;--flesh:#ff3d8b;--rider:#fff04a;--sand:#e8613c;--sky:#17a398;color-scheme:dark;
+  --display:"Jersey 10","Arial Narrow",Impact,sans-serif;--body:"Sometype Mono",ui-monospace,Menlo,monospace;
+  --t:max(12px,env(safe-area-inset-top,0px));--b:max(14px,env(safe-area-inset-bottom,0px));--l:max(16px,env(safe-area-inset-left,0px));--r:max(16px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--sky);color:var(--ink);font:500 16px/1.45 var(--body);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%!important;height:100%!important;display:block;touch-action:none;image-rendering:pixelated;cursor:crosshair}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;min-height:44px}
+:focus-visible{outline:3px solid var(--rider);outline-offset:3px}
+#hud{position:fixed;inset:0;pointer-events:none;font-family:var(--display);text-shadow:0 3px 0 var(--dark)}
+#clock{position:absolute;top:var(--t);left:var(--l);font-size:52px;line-height:.9;font-variant-numeric:tabular-nums}
+#tally{position:absolute;top:calc(var(--t) + 50px);left:var(--l);font-size:24px;line-height:1.1}
+#pause{position:absolute;top:var(--t);right:var(--r);pointer-events:auto;background:var(--dark);font-family:var(--display);font-size:24px;padding:0 16px;text-shadow:none}
+#way{position:absolute;top:var(--t);left:50%;transform:translateX(-50%);text-align:center;font-size:24px;line-height:1}
+#way svg{display:block;margin:0 auto 2px;width:46px;height:46px}
+#say{position:absolute;left:50%;top:calc(var(--t) + 80px);transform:translateX(-50%);width:min(560px,calc(100% - 32px));text-align:center;font-size:30px;line-height:1.05;text-wrap:balance}
+#say:not(:empty){background:var(--dark);padding:8px 14px 10px;width:max-content;max-width:min(560px,calc(100% - 250px));text-shadow:none}
+#say.warn{color:var(--rider)}
+#shout{position:absolute;left:0;right:0;top:30%;text-align:center;font-size:clamp(56px,12vw,120px);line-height:.85;opacity:0}
+#shout.go{animation:pop 1.5s ease-out}
+@keyframes pop{0%{opacity:0;transform:scale(1.6)}12%{opacity:1;transform:scale(1)}70%{opacity:1}100%{opacity:0}}
+.hook{position:absolute;bottom:var(--b);width:92px;height:112px;pointer-events:auto;background:var(--dark);padding:0;overflow:hidden;font-family:var(--display);font-size:20px;line-height:1;text-shadow:0 2px 0 var(--dark)}
+#hL{left:var(--l)}#hR{right:var(--r)}
+.hook i{position:absolute;inset:auto 0 0 0;height:100%;background:var(--flesh);transform:scaleY(0);transform-origin:bottom}
+.hook u{position:absolute;left:0;right:0;top:0;height:10%;border-bottom:3px dashed var(--rider)}
+.hook b{position:absolute;left:4px;right:4px;bottom:8px;font-weight:400;font-style:normal}
+.hook.hot{outline:4px solid var(--rider)}
+#card{position:fixed;inset:0;display:flex;align-items:flex-end;overflow:auto;padding:var(--t) var(--r) var(--b) var(--l)}
+#panel{width:min(480px,100%);max-height:100%;overflow:auto;background:var(--dark);padding:22px 24px 24px;margin:auto 0 0}
+h1{font:400 clamp(64px,13vw,104px)/.8 var(--display);margin:0 0 12px;color:var(--ink)}
+#panel p{margin:0 0 14px;max-width:46ch}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.acts button{flex:1 1 150px;font:400 28px/1 var(--display);background:var(--sand);color:#2b1230;padding:10px 14px;min-height:52px}
+.acts button.main{background:var(--rider)}
+.acts button.dim{background:#573058;color:var(--ink)}
+.acts small{display:block;font:500 13px/1.2 var(--body);margin-top:3px}
+details{margin-top:16px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
+label{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:44px}
+select{background:#573058;border:0;min-height:44px;padding:0 10px;max-width:58%}input[type=range]{width:46%;accent-color:var(--flesh)}
+dl{margin:0;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:6px 14px;font-size:14px}dt{color:var(--rider)}dd{margin:0}
+@media(max-width:600px){#clock{font-size:42px}#tally{top:calc(var(--t) + 40px);font-size:21px}#say{font-size:25px}#say:not(:empty){max-width:calc(100% - 32px)}.hook{width:76px;height:96px}}
+@media(max-height:480px){.hook{height:84px}#say{font-size:22px}#shout{top:18%;font-size:64px}h1{font-size:56px}}
+@media(prefers-reduced-motion:reduce){#shout.go{animation:none;opacity:1}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="hud" hidden>
+  <div id="clock">0.0</div><div id="tally"></div>
+  <div id="way"><svg viewBox="0 0 46 46" aria-hidden="true"><path id="arrow" d="M23 3 40 38 23 29 6 38Z" fill="#fff04a" stroke="#2b1230" stroke-width="4"/></svg><span id="dist"></span></div>
+  <button id="pause">Pause</button>
+  <div id="shout" role="status"></div><div id="say"></div>
+  <button class="hook" id="hL" aria-label="Release left hook"><i></i><u></u><b></b></button>
+  <button class="hook" id="hR" aria-label="Release right hook"><i></i><u></u><b></b></button>
+</div>
+<div id="card"><div id="panel">
+  <h1 id="title">Wyrmhook</h1>
+  <p id="lead">Hook a ridge, drag it back, and let the sand at the soft flesh underneath. The wyrm rolls the sore part up out of the sand, with you on it. Ride to the World Tree and be eaten in glory.</p>
+  <div class="acts" id="acts"></div>
+  <details id="how"><summary>Controls</summary><dl id="keys"></dl></details>
+  <details><summary>Settings</summary><div id="opts"></div></details>
+</div></div>
+<script type="module">
+import * as THREE from "three";
+const $=id=>document.getElementById(id), {sin,cos,PI,abs,min,max,exp,floor,hypot,atan2,sign}=Math;
+const clamp=(x,a,b)=>x<a?a:x>b?b:x, lerp=(a,b,t)=>a+(b-a)*t, sm=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x);};
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+const wrap=a=>atan2(sin(a),cos(a)), V=(x,y,z)=>new THREE.Vector3(x,y,z);
+
+// ---------------- settings ----------------
+const COARSE=matchMedia("(pointer: coarse)").matches, CALM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const OPT={
+  px:["Pixel size",COARSE?"2":"3",[["1","Off"],["2","Fine"],["3","Chunky"],["5","Huge"]]],
+  steer:["Pulling the right ridge",  "away",[["away","Wyrm veers left, away from it"],["rein","Wyrm turns right, like reins"]]],
+  magnet:["Hook help (finds ridges, settles on the flank)","1",[["1","On"],["0","Off"]]],
+  feet:["Walk to the top by yourself","1",[["1","Automatic"],["0","I do it with WASD"]]],
+  reach:["How far you drag","1",[["0.7","Short"],["1","Normal"],["1.5","Long"]]],
+  shadow:["Shadows","1",[["1","On"],["0","Off"]]],
+  shake:["Camera shake",CALM?"0":"1",[["1","On"],["0","Off"]]],
+  sfx:["Sound",".8"], music:["Drums",".6"],
+};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem("wyrm."+k))??d;}catch(e){return d;}},set(k,v){try{localStorage.setItem("wyrm."+k,JSON.stringify(v));}catch(e){}}};
+const set={}; { const s=store.get("set",{}); for(const k in OPT) set[k]=String(s[k]??OPT[k][1]); }
+
+// ---------------- the world ----------------
+const H=(x,z)=>5*sin(x*.021+1.3*sin(z*.013))+3*sin(z*.027+x*.008+1)+1.1*sin((x+z)*.06);
+const COURSES={
+  road:{name:"The Root Road",note:"10 arches, wide turns",n:10,gap:180,turn:.5,w:19,seed:11},
+  coil:{name:"The Coil",note:"14 arches, tight turns",n:14,gap:150,turn:.85,w:15,seed:29},
+  free:{name:"Open desert",note:"No clock, no end",n:12,gap:175,turn:.6,w:19,seed:5,free:1},
+};
+const GO={}; // current run
+function extendCourse(n){
+  const c=GO.c, r=GO.rnd;
+  for(let k=0;k<n;k++){
+    const last=GO.gates[GO.gates.length-1], i=GO.gates.length, first=!last;
+    const h0=last?last.h:0, dh=first?0:(r()*.5+.5)*c.turn*(r()<.5?-1:1)*(abs(h0)>1.1&&!c.free?0:1), hd=!c.free?clamp(h0+dh,-1.2,1.2):h0+dh;
+    const d=first?300:c.gap, px=last?last.x:0, pz=last?last.z:0, hm=(h0+hd)/2;
+    const g={i,x:px+sin(hm)*d,z:pz+cos(hm)*d,h:hd,w:c.w}; GO.gates.push(g); addArch(g);
+    // amber: a line of beads showing the smooth way in, on a curve between the two arches
+    if(!first) for(let b=1;b<=5;b++){ const t=b/6,m=d*.38,u=1-t, a=[px,pz],p1=[px+sin(h0)*m,pz+cos(h0)*m],p2=[g.x-sin(hd)*m,g.z-cos(hd)*m];
+      const q=j=>u*u*u*a[j]+3*u*u*t*p1[j]+3*u*t*t*p2[j]+t*t*t*[g.x,g.z][j]; addBead(q(0),q(1)); }
+    if(!first){ const sd=r()<.5?-1:1, f=.25+r()*.5, off=(24+r()*20)*sd; addRock(lerp(px,g.x,f)+cos(hm)*off,lerp(pz,g.z,f)-sin(hm)*off,3.5+r()*4); }
+  }
+  if(!c.free){ const l=GO.gates[GO.gates.length-1]; GO.tree={x:l.x+sin(l.h)*260,z:l.z+cos(l.h)*260}; }
+}
+
+// ---------------- renderer ----------------
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"high-performance"});
+$("app").appendChild(renderer.domElement); const cv=renderer.domElement;
+renderer.shadowMap.type=THREE.BasicShadowMap;
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(62,1,.2,3200);
+const C={skyTop:"#0c7f86",sky:"#1fb3a4",hor:"#ffd977",sand:"#f0693f",sandHi:"#ff8a4c",sandLo:"#b93a4b",plate:"#4b3a8c",plate2:"#372a6e",stripe:"#6f4fb0",bone:"#fff1c9",flesh:"#ff3d8b",root:"#5b1f3c",rider:"#fff04a",amber:"#ffb01f",steel:"#dffcff"};
+const col=k=>new THREE.Color(C[k]||k);
+scene.fog=new THREE.Fog(C.hor,90,420);
+const hemi=new THREE.HemisphereLight("#d8fff4","#c0405a",1.5), sun=new THREE.DirectionalLight("#fff0c8",2.6);
+sun.shadow.mapSize.set(1024,1024); Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:220}); sun.shadow.bias=-.002; sun.shadow.normalBias=.5;
+scene.add(hemi,sun,sun.target);
+const ramp=new THREE.DataTexture(new Uint8Array([95,175,255]),3,1,THREE.RedFormat); ramp.needsUpdate=true;
+const toon=(o={})=>{const m=new THREE.MeshToonMaterial({gradientMap:ramp,...o});m.flatShading=true;return m;};
+const flat=(c,o={})=>new THREE.MeshBasicMaterial({color:C[c]||c,...o});
+const sky=new THREE.Mesh(new THREE.SphereGeometry(2800,32,20),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
+  uniforms:{a:{value:col("skyTop")},b:{value:col("sky")},c:{value:col("hor")},s:{value:V(-.55,.2,.8).normalize()}},
+  vertexShader:"varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader:`varying vec3 v;uniform vec3 a,b,c,s;void main(){vec3 d=normalize(v);float h=d.y+.012*sin(d.x*22.)+.008*sin(d.z*31.);
+    float q=floor(clamp(h/.62,0.,1.)*7.)/7.;vec3 k=q<.29?mix(c,b,q/.29):mix(b,a,(q-.29)/.71);float g=dot(d,s);
+    if(g>.985)k=vec3(1.,.97,.8);else if(g>.972)k=mix(k,vec3(1.,.93,.6),.55);gl_FragColor=vec4(k,1.);
+    #include <colorspace_fragment>
+  }`}));
+sky.renderOrder=-2; scene.add(sky);
+
+// dunes: one grid that follows the rider in whole cells
+const GN=112,GC=7; const dune=new THREE.Mesh(new THREE.PlaneGeometry(GN*GC,GN*GC,GN,GN).rotateX(-PI/2),toon({vertexColors:true}));
+dune.receiveShadow=true; dune.frustumCulled=false; scene.add(dune);
+{ const p=dune.geometry.attributes.position; dune.geometry.setAttribute("color",new THREE.BufferAttribute(new Float32Array(p.count*3),3)); dune.userData.base=p.array.slice(); }
+const cS=col("sand"),cHi=col("sandHi"),cLo=col("sandLo"),cT=new THREE.Color();
+function layDunes(x,z){ const gx=Math.round(x/GC)*GC,gz=Math.round(z/GC)*GC; if(dune.userData.k===gx+","+gz) return; dune.userData.k=gx+","+gz;
+  const g=dune.geometry,p=g.attributes.position,c=g.attributes.color,b=dune.userData.base;
+  for(let i=0;i<p.count;i++){ const X=b[i*3]+gx,Z=b[i*3+2]+gz,y=H(X,Z); p.setXYZ(i,X,y,Z); const s=clamp(y/9,-1,1); cT.copy(cS).lerp(s>0?cHi:cLo,abs(s)*.75); c.setXYZ(i,cT.r,cT.g,cT.b); }
+  p.needsUpdate=c.needsUpdate=true; }
+
+// course dressing
+const props=new THREE.Group(); scene.add(props);
+const rootMat=toon({color:C.root}), amberMat=flat("amber"), rockMat=toon({color:"#8f2f4d"});
+function archGeo(w,seed){ const r=rng(seed),pts=[]; for(let i=0;i<=10;i++){ const a=PI*i/10; pts.push(V(cos(a)*(w+2)+(r()-.5)*2.4,sin(a)*(w*1.05)-3+(r()-.5)*2,(r()-.5)*5)); }
+  const g=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),26,2.1,6); const p=g.attributes.position; // thick at the feet, thin at the crown
+  for(let i=0;i<=26;i++){ const k=1.25-.62*sin(PI*i/26); const ce=new THREE.CatmullRomCurve3(pts).getPointAt(i/26); for(let j=0;j<=6;j++){ const n=i*7+j; p.setXYZ(n,ce.x+(p.getX(n)-ce.x)*k,ce.y+(p.getY(n)-ce.y)*k,ce.z+(p.getZ(n)-ce.z)*k); } } return g; }
+const archGeos={}; const rockGeo=new THREE.DodecahedronGeometry(1), beadGeo=new THREE.OctahedronGeometry(1.1);
+function addArch(g){ const key=g.w+"_"+g.i%3, geo=archGeos[key]||(archGeos[key]=archGeo(g.w,g.i*7+g.w)); const m=new THREE.Mesh(geo,rootMat); m.castShadow=true; m.position.set(g.x,H(g.x,g.z),g.z); m.rotation.y=g.h; g.m=m; props.add(m);
+  const t=new THREE.Mesh(archGeos[key+"b"]||(archGeos[key+"b"]=archGeo(g.w*.82,g.i*13+3).scale(1.15,1.12,1)),rootMat); t.rotation.z=.07; t.position.z=2; m.add(t); }
+function addBead(x,z){ const m=new THREE.Mesh(beadGeo,amberMat); m.position.set(x,H(x,z)+4,z); props.add(m); GO.beads.push({x,z,m}); }
+function addRock(x,z,r){ const m=new THREE.Mesh(rockGeo,rockMat); m.castShadow=true; m.scale.set(r,r*1.7,r); m.rotation.set(.2,x,.15); m.position.set(x,H(x,z),z); props.add(m); GO.rocks.push({x,z,r,m}); }
+// the World Tree: drawn without fog so it is the landmark you steer by all ride long
+const tree=new THREE.Group(), barkMat=new THREE.MeshBasicMaterial({color:C.root,fog:false}), leafMat=new THREE.MeshBasicMaterial({color:"#0f6b66",fog:false}), leaf2=new THREE.MeshBasicMaterial({color:"#17877b",fog:false});
+{ const r=rng(4), tube=(pts,rad,mat)=>{const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),14,rad,7),mat);tree.add(m);};
+  tree.add(new THREE.Mesh(new THREE.CylinderGeometry(15,30,230,9),barkMat)); tree.children[0].position.y=100;
+  for(let i=0;i<9;i++){ const a=i/9*PI*2+.2,R=70+r()*40; tube([V(cos(a)*16,46,sin(a)*16),V(cos(a)*34,16,sin(a)*34),V(cos(a+.2)*R*.8,8,sin(a+.2)*R*.8),V(cos(a+.1)*R*1.2,-12,sin(a+.1)*R*1.2)],6,barkMat);
+    tube([V(0,150+i*6,0),V(cos(a)*50,205,sin(a)*50),V(cos(a)*105,228+r()*30,sin(a)*105)],6,barkMat); }
+  for(let i=0;i<26;i++){ const a=r()*6.3,R=30+r()*105,m=new THREE.Mesh(rockGeo,i%2?leafMat:leaf2); m.position.set(cos(a)*R,232+r()*70-R*.16,sin(a)*R); m.scale.set(38+r()*22,19+r()*10,38+r()*22); m.rotation.y=a; tree.add(m); }
+  scene.add(tree); }
+// the crowd that has come to watch you get eaten
+const CROWD=90, crowd=new THREE.InstancedMesh(new THREE.BoxGeometry(1,2.4,.8),flat("#ffffff"),CROWD); crowd.frustumCulled=false; scene.add(crowd);
+for(let i=0;i<CROWD;i++) crowd.setColorAt(i,col(["rider","#ff7a2f","#3df0d0","flesh"][i%4]));
+
+// ---------------- the wyrm ----------------
+// s = metres behind the snout. psi = angle round the body in the world: 0 is the top, + is the wyrm's right flank, ~±105 deg is the sand line.
+// theta = the same angle fixed to the hide: psi = theta + rollAt(s).
+const R=6, SP=3.4, NR=50, LEN=NR*SP, DS=.5, TN=2048, TM=TN-1;
+const TX=new Float64Array(TN),TZ=new Float64Array(TN),TH=new Float64Array(TN),TY=new Float64Array(TN);
+const W={D:0,v:0,h:0,n:0,roll:0,rollV:0,neutral:0,rise:new Float64Array(NR+1),want:0,rear:0,pain:0,dive:0,jaw:.2};
+const HK=[-1,1].map(hand=>({hand,mode:"idle",held:0,off:0,psi:0,s:0,th:0,ring:0,p:0,strain:0,tS:0,tP:0,key:0}));
+const RD={st:"menu",s:45,th:0,up:0,vu:0,pos:V(0,0,0),vel:V(0,0,0),t:0,side:0,hang:0};
+const radAt=s=>R*(s<10?lerp(.9,1,s/10):s>LEN-48?lerp(1,.12,((s-LEN+48)/48)**1.4):1);
+const rollAt=s=>{const d=(s-RD.s)/40;return W.neutral+(W.roll-W.neutral)*(.25+.75*exp(-d*d));};
+const riseAt=s=>{const f=clamp(s/SP,0,NR-.001),i=f|0;return lerp(W.rise[i],W.rise[i+1],f-i);};
+function pushSample(){ const n=++W.n,p=(n-1)&TM,i=n&TM; TX[i]=TX[p]+sin(W.h)*DS; TZ[i]=TZ[p]+cos(W.h)*DS; TH[i]=W.h;
+  const sx=sin(W.h)*11,cz=cos(W.h)*11; TY[i]=(H(TX[i],TZ[i])*2+H(TX[i]-sx,TZ[i]-cz)+H(TX[i]+sx,TZ[i]+cz))/4; }
+function layWorm(x,z,h){ W.h=h; W.D=600; W.n=0; TX[0]=x-sin(h)*600; TZ[0]=z-cos(h)*600; TH[0]=h; TY[0]=0; while(W.n*DS<W.D+1) pushSample();
+  W.rise.fill(0); W.want=0; W.roll=W.rollV=W.neutral=0; W.rear=0; W.pain=0; W.dive=0; W.jaw=.2; W.v=30; }
+let DD=0; // distance used for drawing: interpolated between physics steps
+const axOut={x:0,y:0,z:0,h:0};
+function axis(s,D=W.D,o=axOut){ const f=clamp((D-s)/DS,W.n-TN+2,W.n-.001),i=floor(f),t=f-i,a=i&TM,b=(i+1)&TM; o.x=lerp(TX[a],TX[b],t); o.z=lerp(TZ[a],TZ[b],t); o.h=lerp(TH[a],TH[b],t);
+  const over=max(0,(D-s)/DS-W.n)*DS; if(over){o.x+=sin(o.h)*over;o.z+=cos(o.h)*over;}
+  const q=riseAt(max(0,s)), k=clamp(1-s/58,0,1); o.y=lerp(TY[a],TY[b],t)+lerp(-1.65*R,.3*R,q*q*(3-2*q))+.45*sin((D-s)*.085)+W.rear*26*k*k; return o; }
+const F=(s,D=W.D)=>{ const a=axis(s-1,D,{}),b=axis(s+1,D,{}),c=axis(s,D,{}); const t=V(a.x-b.x,a.y-b.y,a.z-b.z).normalize(), r=V(-cos(c.h),0,sin(c.h)), u=V(0,0,0).crossVectors(r,t); return {c:V(c.x,c.y,c.z),t,r,u,h:c.h}; };
+const surf=(s,psi,rad,D=W.D)=>{ const f=F(s,D); return f.c.addScaledVector(f.u,cos(psi)*rad).addScaledVector(f.r,sin(psi)*rad); };
+
+// plates: each ring is a collar whose front lip stands proud; flesh is a tube underneath, seen only where a lip is hauled back
+const AN=28, PRO=[[0,.9],[-.05,1.07],[.13,1.065],[.16,1.06],[.55,1.03],[1.16,.92]], PK=PRO.length, FB=[1,1,.92,.9,.4,0], FU=[.8,1,.85,.8,.3,0];
+function tube(rows,cols,mat,wrapRows){ const g=new THREE.BufferGeometry(),n=rows*cols; g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(n*3),3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute("color",new THREE.BufferAttribute(new Float32Array(n*3),3));
+  const ix=[]; for(let i=0;i<rows-1;i++){ if(wrapRows&&(i+1)%wrapRows===0) continue; for(let j=0;j<cols-1;j++){ const a=i*cols+j,b=a+cols; ix.push(a,b,a+1,b,b+1,a+1); } } g.setIndex(ix);
+  const m=new THREE.Mesh(g,mat); m.frustumCulled=false; scene.add(m); return m; }
+const hide=tube(NR*PK,AN+1,toon({vertexColors:true,side:THREE.DoubleSide}),PK); hide.castShadow=true; hide.receiveShadow=true;
+const flesh=tube(NR*2+1,AN+1,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
+{ const c=flesh.geometry.attributes.color,a=col("flesh"),b=col("#ff86b0"),d=col("#c81d63"); for(let i=0;i<c.count;i++){ const j=i%(AN+1),q=((i/(AN+1)|0)+j)%3; const k=[a,b,d][q]; c.setXYZ(i,k.r,k.g,k.b); } }
+function paintRing(i,at=[]){ const c=hide.geometry.attributes.color, A=col(i%2?"plate":"plate2"),S=col("stripe"),Y=col("rider"),N=col("bone");
+  for(let k=0;k<PK;k++) for(let j=0;j<=AN;j++){ const q=j%7,B=at.some(a=>abs(wrap(TT[j]-a))<.62)?Y:N; const K=k<3?B:(q===0||q===1)?S:A; c.setXYZ((i*PK+k)*(AN+1)+j,K.r,K.g,K.b); } c.needsUpdate=true; }
+const HAUL=3, WIDE=.62, TT=[]; for(let j=0;j<=AN;j++) TT.push(j/AN*PI*2);
+for(let i=0;i<NR;i++) paintRing(i);
+const lit=new Map();
+function drawWorm(D,hooks){
+  const P=hide.geometry.attributes.position.array, Q=flesh.geometry.attributes.position.array;
+  const put=(arr,n,f,sb,psi,rad)=>{ const c=cos(psi)*rad,s=sin(psi)*rad; arr[n]=f.c.x+f.u.x*c+f.r.x*s-f.t.x*sb; arr[n+1]=f.c.y+f.u.y*c+f.r.y*s-f.t.y*sb; arr[n+2]=f.c.z+f.u.z*c+f.r.z*s-f.t.z*sb; };
+  for(let i=0;i<NR;i++){ const s0=i*SP, op=hooks.filter(h=>h.p>.01&&h.ring===i), bul=.12*sin(D*.35-i*.9)*(1+W.pain);
+    for(let k=0;k<PK;k++){ const s=s0+PRO[k][0]*SP,f=F(s,D),r0=radAt(s)*PRO[k][1]+bul*(k<5?1:0),ro=rollAt(s);
+      for(let j=0;j<=AN;j++){ const th=TT[j]; let w=0; for(const h of op){ const d=wrap(th-h.th)/WIDE; w=max(w,h.p*exp(-d*d)); }
+        put(P,((i*PK+k)*(AN+1)+j)*3,f,w*FB[k]*HAUL,th+ro,r0+w*FU[k]*.75); } } }
+  for(let i=0;i<=NR*2;i++){ const s=i*SP/2,f=F(s,D),r=radAt(s)*.88*(1+.012*sin(performance.now()*.012+i)*W.pain),ro=rollAt(s); for(let j=0;j<=AN;j++) { let w=0; for(const h of hooks){ const d=wrap(TT[j]-h.th)/WIDE,e=(s-h.ring*SP-.3-h.p*.55)/1.6; w=max(w,h.p*exp(-d*d-e*e)); } put(Q,(i*(AN+1)+j)*3,f,0,TT[j]+ro,r+w*(2.8+.16*sin(performance.now()*.02+j))); } }
+  hide.geometry.attributes.position.needsUpdate=flesh.geometry.attributes.position.needsUpdate=true;
+}
+// head: three hinged jaws round a pit of teeth, swept horns, a frill, two unimpressed eyes
+const head=new THREE.Group(), jaws=[]; scene.add(head);
+{ const pl=toon({color:C.plate,side:THREE.DoubleSide}),bn=toon({color:C.bone}),fl=flat("flesh"),dk=flat("#3a0d2c");
+  const add=(g,m,p,r,par=head,sc)=>{const x=new THREE.Mesh(g,m);x.position.set(...p);if(r)x.rotation.set(...r);if(sc)x.scale.set(...sc);x.castShadow=true;par.add(x);return x;};
+  add(new THREE.CylinderGeometry(4.6,5.5,4,14,1,true).rotateX(PI/2),pl,[0,0,1]); add(new THREE.CircleGeometry(4.5,14),fl,[0,0,1.6]); add(new THREE.CircleGeometry(2.7,12),dk,[0,0,1.75]);
+  for(let i=0;i<14;i++){ const a=i/14*PI*2; add(new THREE.ConeGeometry(.45,2,4),bn,[cos(a)*3.5,sin(a)*3.5,2.2],[0,0,a+PI/2]); }
+  for(let i=0;i<3;i++){ const piv=new THREE.Group(),h=new THREE.Group(); piv.rotation.z=i*PI*2/3; h.position.set(0,4.4,2.6); piv.add(h); head.add(piv); jaws.push(h);
+    const g=new THREE.SphereGeometry(4.9,8,6,PI*1.5-1.02,2.04,.12,1.42).rotateX(PI/2); add(g,pl,[0,-4.4,0],null,h,[1,1,1.55]); add(new THREE.SphereGeometry(4.6,8,6,PI*1.5-.98,1.96,.14,1.4).rotateX(PI/2),fl,[0,-4.4,0],null,h,[1,1,1.5]);
+    fl.side=THREE.DoubleSide; for(const [x,y,z] of [[-2.6,-1.4,3.4],[2.6,-1.4,3.4],[-1.5,-2.2,5.5],[1.5,-2.2,5.5],[0,-3.6,7.2]]) add(new THREE.ConeGeometry(.4,1.9,4),bn,[x,y-.5,z],[PI-.3,0,0],h); }
+  for(const sd of [-1,1]){ const c=new THREE.CatmullRomCurve3([V(sd*3.2,3.4,.5),V(sd*6,6,-2.5),V(sd*7.4,8.2,-7),V(sd*6.4,9.6,-11)]); const g=new THREE.TubeGeometry(c,12,1,6),p=g.attributes.position; for(let i=0;i<=12;i++){const q=c.getPointAt(i/12),k=1.15-i/12;for(let j=0;j<7;j++){const n=i*7+j;p.setXYZ(n,q.x+(p.getX(n)-q.x)*k,q.y+(p.getY(n)-q.y)*k,q.z+(p.getZ(n)-q.z)*k);}} add(g,bn,[0,0,0]);
+    add(new THREE.SphereGeometry(1.25,8,6),flat("rider"),[sd*4.3,2.7,3]); add(new THREE.BoxGeometry(.5,1.7,.6),dk,[sd*4.95,2.95,3.9],[0,sd*.5,0]); add(new THREE.BoxGeometry(.8,.8,3.6),pl,[sd*4.4,4,2.9],[.25,0,sd*-.5]); }
+  for(let i=0;i<9;i++){ const a=PI*(.08+.84*i/8); add(new THREE.ConeGeometry(.8,6.5,4),i%2?fl:bn,[cos(a)*6,sin(a)*6,-2.5],[-1.05,0,a-PI/2]).rotation.order="ZXY"; } }
+// sand heaped along both sides of the body, humped over it when it is under, and a wake behind the tail
+const BO=[-17,-12,-9,-7,-4,0,4,7,9,12,17], BR=78; const berm=tube(BR,BO.length,toon({color:C.sandHi})); berm.receiveShadow=true;
+const heap=(o,q)=>lerp(3.6*exp(-((o/7)**2)),2.7*exp(-(((abs(o)-8.6)/2.4)**2))-1.5*exp(-((o/5)**2)),sm(.35,.95,q));
+function drawBerm(D){ const P=berm.geometry.attributes.position.array; for(let i=0;i<BR;i++){ const s=-14+i*3.2,a=axis(clamp(s,-13,LEN+90),D,{}),q=s<LEN?riseAt(max(0,s)):W.rise[NR],k=sm(-14,2,s)*(1-sm(LEN-30,LEN+88,s)),rx=-cos(a.h),rz=sin(a.h);
+    for(let j=0;j<BO.length;j++){ const o=BO[j],x=a.x+rx*o,z=a.z+rz*o,ed=abs(o)>16;
+      const n=(i*BO.length+j)*3; P[n]=x;P[n+1]=H(x,z)+(ed?-1.1:.12+k*heap(o,q)*(1+.12*sin((D-s)*1.1+o)))-(k<.02?1.2:0);P[n+2]=z; } } berm.geometry.attributes.position.needsUpdate=true; }
+
+// ---------------- rider and hooks ----------------
+const rider=new THREE.Group(), yel=toon({color:C.rider,emissive:"#8a7000"}), body={}; scene.add(rider);
+{ const add=(k,g,p,par=rider)=>{const m=new THREE.Mesh(g,yel);m.position.set(...p);m.castShadow=true;par.add(m);body[k]=m;return m;};
+  add("torso",new THREE.BoxGeometry(.62,.85,.36),[0,1.28,0]); add("hip",new THREE.BoxGeometry(.5,.3,.34),[0,.8,0]); add("head",new THREE.BoxGeometry(.36,.42,.4),[0,1.98,0]); add("hood",new THREE.ConeGeometry(.34,.6,5),[0,2.22,-.1]);
+  for(const sd of [-1,1]){ const g=new THREE.Group(); g.position.set(sd*.18,.8,0); rider.add(g); add("leg"+sd,new THREE.BoxGeometry(.22,.85,.24),[0,-.4,0],g); body["hipj"+sd]=g; } }
+const capeN=7, cape=tube(capeN,2,flat("#3df0d0",{side:THREE.DoubleSide})), capeP=Array.from({length:capeN},()=>V(0,0,0));
+const steel=toon({color:C.steel,emissive:"#557777"}), upY=V(0,1,0);
+const stick=(r,m)=>{const x=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1,5),m);x.castShadow=true;x.frustumCulled=false;scene.add(x);return x;};
+const span=(m,a,b)=>{ const d=b.clone().sub(a),l=max(.01,d.length()); m.position.copy(a).addScaledVector(d,.5); m.scale.set(1,l,1); m.quaternion.setFromUnitVectors(upY,d.divideScalar(l)); };
+for(const h of HK){ h.arm=stick(.11,yel); h.shaft=stick(.055,steel); h.crook=new THREE.Mesh(new THREE.TorusGeometry(.45,.1,5,9,PI*1.2).translate(-.45,0,0),steel); h.crook.castShadow=true; scene.add(h.crook); }
+
+const thumper=new THREE.Group(); { const a=new THREE.Mesh(new THREE.CylinderGeometry(.16,.1,2.2,6),rootMat),b=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.6,7),toon({color:C.bone})); a.position.y=.7; b.position.y=1.5; a.castShadow=b.castShadow=true; thumper.add(a,b); scene.add(thumper); }
+
+// particles: chunky cubes
+const PN=420, bits=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),flat("#ffffff"),PN), PB=Array.from({length:PN},()=>({l:0,p:V(0,0,0),v:V(0,0,0),s:0,g:0})); bits.frustumCulled=false; scene.add(bits);
+for(let i=0;i<PN;i++) bits.setColorAt(i,col("sand"));
+let pi=0; const M4=new THREE.Matrix4(), rnd=(a=1)=>(Math.random()-.5)*2*a;
+function puff(p,n,c,spd=6,size=.5,up=5,g=18){ for(let i=0;i<n;i++){ const b=PB[pi]; b.p.copy(p).add(V(rnd(.6),rnd(.3),rnd(.6))); b.v.set(rnd(spd),up*(.4+Math.random()),rnd(spd)); b.l=b.L=.5+Math.random()*.7; b.s=size*(.5+Math.random()); b.g=g; bits.setColorAt(pi,col(c)); pi=(pi+1)%PN; } bits.instanceColor.needsUpdate=true; }
+
+// ---------------- sound: all synthesized ----------------
+let ac=null,out,mus,nz,rum,rumG,crk,crkG; 
+function audio(){ if(ac){ac.resume();return;} try{ ac=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){return;}
+  out=ac.createGain(); mus=ac.createGain(); out.connect(ac.destination); mus.connect(ac.destination); vol();
+  nz=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate); const d=nz.getChannelData(0); for(let i=0,b=0;i<d.length;i++){ b=b*.97+(Math.random()*2-1)*.2; d[i]=b; }
+  const loop=(f,q,type)=>{const s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nz;s.loop=true;fl.type=type;fl.frequency.value=f;fl.Q.value=q;g.gain.value=0;s.connect(fl).connect(g).connect(out);s.start();return[fl,g];};
+  [rum,rumG]=loop(160,.6,"lowpass"); [crk,crkG]=loop(500,9,"bandpass"); beat.t=ac.currentTime+.1; }
+const vol=()=>{ if(ac){ out.gain.value=+set.sfx; mus.gain.value=+set.music; } };
+function tone(f,d,type="sine",v=.2,to=f,when=0,bus=out){ if(!ac) return; const t=(when||ac.currentTime),o=ac.createOscillator(),g=ac.createGain(); o.type=type; o.frequency.setValueAtTime(f,t); o.frequency.exponentialRampToValueAtTime(max(20,to),t+d); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g).connect(bus); o.start(t); o.stop(t+d); }
+function hiss(d,f,v=.4,when=0,bus=out){ if(!ac) return; const t=when||ac.currentTime,s=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain(); s.buffer=nz; fl.type="bandpass"; fl.frequency.value=f; g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); s.connect(fl).connect(g).connect(bus); s.start(t,Math.random()); s.stop(t+d); }
+const roar=(v=.3)=>{ tone(95,1.5,"sawtooth",v*.6,42); tone(141,1.2,"square",v*.25,50); hiss(1.5,320,v*2.4); };
+const beat={t:0,i:0}; // war drums: more voices join as the wyrm gets angrier
+function drums(){ if(!ac||ac.state!=="running") return; const bpm=108+W.pain*22, st=60/bpm/4; if(beat.t<ac.currentTime-1) beat.t=ac.currentTime; while(beat.t<ac.currentTime+.15){ const i=beat.i++%16,bar=(beat.i/16|0)%4,t=beat.t; beat.t+=st; if(!running()) continue;
+    const ride=RD.st==="ride"; if([0,6,10].includes(i)) tone(92,.32,"sine",.7,38,t,mus); if(ride&&[4,12].includes(i)) hiss(.12,900,.7,t,mus); if(W.pain>.45&&i%2) hiss(.05,3200,.35,t,mus); if(W.pain>.75&&(i===3||i===14)) tone(150,.16,"triangle",.5,70,t,mus);
+    if(ride&&i%8===0) tone([73.4,73.4,87.3,65.4][bar],st*7,"sawtooth",.07,[73.4,73.4,87.3,65.4][bar],t,mus); if(ride&&W.pain>.6&&i%4===2) tone([293,349,392,440][(bar+i)%4],.2,"square",.035,290,t,mus); } }
+
+// ---------------- input ----------------
+const keys=new Set(), ptr=new Map(); let touchUI=COARSE;
+const ray=new THREE.Raycaster(), ndc=new THREE.Vector2();
+// where a point on screen lands on the wyrm's hide, in (s, psi); if it misses, the closest place to it
+function screenToHide(x,y){ ndc.set(x/innerWidth*2-1,1-y/innerHeight*2); ray.setFromCamera(ndc,cam); const o=ray.ray.origin,d=ray.ray.direction,fr=[]; for(let s=RD.s-16;s<=RD.s+10;s+=1.3) fr.push([s,F(s)]);
+  let best=null,bd=1e9; const p=V(0,0,0),q=V(0,0,0); for(let t=.5;t<46;t+=.3){ p.copy(o).addScaledVector(d,t); let nb=null,nd=1e9; for(const f of fr){ const e=f[1].c.distanceToSquared(p); if(e<nd){nd=e;nb=f;} } q.copy(p).sub(nb[1].c); const al=q.dot(nb[1].t),a=q.dot(nb[1].u),b=q.dot(nb[1].r),e=hypot(a,b)-radAt(nb[0]); if(e<bd){bd=e;best={s:nb[0]-al,psi:atan2(b,a),miss:e};} if(e<.15) break; } return best; }
+const onWorm=()=>RD.st==="ride", ready=()=>onWorm()||RD.st==="foot";
+const psiOf=h=>h.th+rollAt(h.s);
+function pickHand(t,x){ let b=null,bd=2.1; for(const h of HK) if(h.mode==="set"&&!h.held){ const d=hypot(t.s-h.s,wrap(t.psi-psiOf(h))*R); if(d<bd){bd=d;b=h;} } if(b) return b;
+  if(RD.st==="foot") return HK[1].held?null:HK[1];
+  const want=wrap(t.psi-(RD.th+rollAt(RD.s)))<0?HK[0]:HK[1]; return want.held?(HK.find(h=>!h.held)||null):want; }
+function press(h,t){ h.held=1; h.key=0; h.slide=0; if(h.mode==="set")h.tS=h.s+h.p*PULL; else { h.mode="reach"; h.land=0; h.tS=t.s; h.tP=t.psi; h.off=-.8; h.psi=RD.st==="foot"?1.3:RD.th+rollAt(RD.s)+h.hand*.2; h.s=RD.s+h.off; h.p=0; h.strain=0; } }
+function unhook(h,why){ if(h.mode==="set"){ hiss(.12,2400,.5); if(why==="slip") say("",0); } h.mode="idle"; h.p=0; h.strain=0; h.held=0; h.key=0; }
+cv.addEventListener("pointerdown",e=>{ audio(); if(!running()||!ready()) return; e.preventDefault(); touchUI=e.pointerType!=="mouse"; const t=screenToHide(e.clientX,e.clientY);
+  if(e.button===2){ const s=HK.filter(h=>h.mode==="set").sort((a,b)=>hypot(t.s-a.s,(t.psi-psiOf(a))*R)-hypot(t.s-b.s,(t.psi-psiOf(b))*R))[0]; if(s) unhook(s); return; }
+  const h=pickHand(t,e.clientX); if(!h) return; try{cv.setPointerCapture(e.pointerId);}catch(_){} press(h,t); ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,h}); });
+cv.addEventListener("pointermove",e=>{ const p=ptr.get(e.pointerId); if(p){p.x=e.clientX;p.y=e.clientY;} });
+const lift=e=>{ const p=ptr.get(e.pointerId); if(!p) return; ptr.delete(e.pointerId); p.h.held=0; if(p.h.mode==="reach") p.h.mode="idle"; };
+cv.addEventListener("pointerup",lift); cv.addEventListener("pointercancel",lift); cv.addEventListener("contextmenu",e=>e.preventDefault());
+$("hL").onclick=()=>unhook(HK[0]); $("hR").onclick=()=>unhook(HK[1]);
+addEventListener("keydown",e=>{ if(e.target.matches("input,select")) return; const k=e.key.toLowerCase(); if(k==="escape"){ if(!e.repeat){ if(running()) pause(); else if(GO.on&&GO.paused) resume(); } return; } if(!running()) return; if(k===" "||k.startsWith("arrow")) e.preventDefault(); if(e.repeat) return; touchUI=false; keys.add(k); if(k===" ") jump(); if(k==="z") unhook(HK[0]); if(k==="c") unhook(HK[1]); });
+addEventListener("keyup",e=>keys.delete(e.key.toLowerCase())); addEventListener("blur",()=>{keys.clear();});
+document.addEventListener("visibilitychange",()=>{ if(document.hidden&&running()) pause(); });
+function jump(){ if(onWorm()&&RD.up<=0&&!RD.hang){ RD.vu=8.5; RD.up=.01; tone(220,.15,"square",.08,440); } }
+
+// ---------------- simulation: fixed 1/60 s steps ----------------
+const PULL=1.5, DT=1/60, running=()=>GO.on&&!GO.paused;
+const lipAt=i=>i*SP, exposure=psi=>.62+.68*sm(.35,1.75,abs(wrap(psi)));
+function newPass(first){ // a fresh wyrm comes up behind the rider, to pass on their left
+  const g=GO.gates[GO.gi]||GO.tree, h=first?0:atan2(g.x-RD.pos.x,g.z-RD.pos.z); RD.st="foot"; RD.t=0; RD.gap=3.4; const lx=cos(h)*(R+3.4),lz=-sin(h)*(R+3.4), back=first?95:120;
+  layWorm(RD.pos.x+lx-sin(h)*back,RD.pos.z+lz-cos(h)*back,h); thumper.position.copy(RD.pos).add(V(sin(h)*2.2-cos(h)*1.3,0,cos(h)*2.2+sin(h)*1.3)); thumper.position.y=H(thumper.position.x,thumper.position.z); RD.s=-back; HK.forEach(k=>unhook(k)); ptr.clear(); roar(.12); }
+function throwOff(msg){ const f=F(RD.s); RD.st="fall"; RD.t=0; RD.vel.copy(f.t).multiplyScalar(W.v*.55).addScaledVector(f.r,sign(sin(RD.th+rollAt(RD.s))||1)*7).add(V(0,8,0)); HK.forEach(h=>unhook(h)); W.want=0; GO.falls++; shout(msg); roar(.2); hiss(.5,500,1); quake(.6); }
+function slip(h){ const p=surf(h.s,psiOf(h),R); puff(p,16,"flesh",7,.4,7); unhook(h,"slip"); W.rollV-=h.hand*1.1; if(RD.up<=0){RD.vu=6.5;RD.up=.01;} roar(.32); quake(.5); shout("Slipped!"); }
+function step(){
+  const dt=DT; GO.t+=dt; RD.t+=dt;
+  const st=RD.st, foot=st==="foot", ride=st==="ride";
+  if(ride||st==="fall"&&GO.mounted) { if(GO.mounted) GO.clock+=dt; } else if(foot&&GO.mounted) GO.clock+=dt;
+  // --- pointer and key targets for the hooks
+  if(ready()) for(const p of ptr.values()) if(p.h.held&&!p.h.key){ const h=p.h; if(foot){ const t=screenToHide(p.x,p.y); h.tS=t.s; h.tP=t.psi; }
+    else { // the press picked a spot on the hide; from there the hook simply follows the hand, scaled so the lip keeps pace with it
+      const k=13.5/innerHeight/set.reach; h.tS+=(p.y-p.oy)*k; const dp=(p.x-p.ox)*k/R; if(h.mode==="set") h.slide+=dp; else h.tP+=dp; } p.ox=p.x; p.oy=p.y; }
+  const walk={x:(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0),y:(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0)};
+  let keyHook=false; const rpsi=RD.th+rollAt(RD.s);
+  if(ready()) for(const h of HK){ const on=foot?h.hand>0&&(keys.has("q")||keys.has("e")):keys.has(h.hand<0?"q":"e"); if(on&&!h.held){ const t=foot?{s:RD.s-.5,psi:1.35}:{s:RD.s-2.6,psi:h.hand*.78}; press(h,h.mode==="set"?{s:h.s+h.p*PULL,psi:psiOf(h)}:t); h.key=1; h.kp=h.p; }
+    else if(!on&&h.key){ h.held=h.key=0; if(h.mode==="reach") h.mode="idle"; }
+    if(h.key){ keyHook=true; if(h.mode==="set"){ h.kp=min(max(h.kp,keys.has("shift")?1.05:.85),h.kp+1.1*dt); h.tS=h.s+h.kp*PULL; h.slide+=walk.x*.85*dt; } else if(foot) h.tS=RD.s-.5; else if(h.land) h.tS+=2.4*dt; } }
+  // --- wyrm: speed, diving, heading
+  let sumP=0; for(const h of HK) if(h.mode==="set") sumP+=h.p;
+  const painT=ride?clamp(HK.reduce((a,h)=>a+(h.mode==="set"?h.p*(.42+.22*exposure(psiOf(h))):0),0),0,1.25):0; W.pain+=(painT-W.pain)*dt*1.6;
+  let vT=ride?15+19*W.pain:st==="feast"?13:foot?(RD.s<-6?30:15.5):24; W.v+=(vT-W.v)*dt*(foot?2.4:.9);
+  if(foot) W.want=RD.s>-62?1:0;
+  if(ride){ if(sumP<.22){ W.dive+=dt; } else { W.dive=max(0,W.dive-dt*3); W.want=1; } if(W.dive>3.2) W.want=0; }
+  if(ride){ const dev=W.roll-W.neutral; W.h-=(set.steer==="rein"?-1:1)*.62*sin(clamp(dev,-1.2,1.2))*dt*(RD.hang?0:GO.grip=min(1,GO.grip+dt)); if(GO.grip<1) W.neutral+=dev*dt*(RD.hang?1.6:4); /* round all the way: wherever the mount leaves it is the new upright */ GO.rideT+=dt; }
+  if(st==="feast"){ const a=wrap(atan2(GO.tree.x-TX[W.n&TM],GO.tree.z-TZ[W.n&TM])-W.h); if(!GO.c.free) W.h+=clamp(a,-.4,.4)*dt; }
+  W.D+=W.v*dt; while(W.n*DS<W.D+1) pushSample();
+  W.rise[0]+=clamp(W.want-W.rise[0],-.75*dt,.9*dt); { const k=min(1,dt*max(W.v,14)*1.25/SP); for(let j=NR;j>0;j--) W.rise[j]+=(W.rise[j-1]-W.rise[j])*k; }
+  // --- the point of it all: open flesh wants to be up, away from the sand
+  let tq=0; for(const h of HK) if(h.mode==="set") tq-=6*h.p*sin(psiOf(h))*exposure(psiOf(h));
+  tq-=2.3*sin(W.roll-W.neutral); W.rollV+=(tq-W.rollV*2.7)*dt; W.roll+=W.rollV*dt; { const d=W.roll-W.neutral; if(abs(d)>.95) W.neutral+=d-sign(d)*.95; }
+  // --- hooks
+  for(const h of HK){ if(h.mode==="reach"){ h.prev=h.s;
+      const lo=foot?-2.6:-5.8,hi=foot?2.6:2.6; let ts=clamp(h.tS-RD.s,lo,hi), rp=RD.th+rollAt(RD.s), tp=foot?clamp(h.tP,.75,1.72):rp+clamp(wrap(h.tP-rp),-1.05,1.05);
+      if(ride&&!foot){ const over=h.tS-RD.s-ts; if(over<-.4&&RD.up<=0) RD.s=max(9,RD.s-3.2*dt); }
+      const sp=17*dt,dx=ts-h.off,dy=wrap(tp-h.psi)*R,l=hypot(dx,dy),k=l>sp?sp/l:1; h.off+=dx*k; h.psi+=dy/R*k; h.s=RD.s+h.off;
+      if(!h.land&&l<.35&&(!foot||RD.s>1)){ h.land=1; tone(900,.05,"square",.05,500); puff(surf(h.s,h.psi,R*1.05),2,"bone",2,.2,2);
+        if(!foot&&+set.magnet){ const L=lipAt(Math.round(h.s/SP)); h.off=L-.12-RD.s; h.tS=h.s=L-.12; } h.prev=h.s; }
+      else if(h.land&&h.s>h.prev){ const i=floor(h.s/SP); if(i>0&&i<NR-11&&lipAt(i)>=h.prev-1e-6){ // the tip has crossed a lip moving tailward: it bites
+          h.mode="set"; h.ring=i; h.s=lipAt(i); h.th=h.psi-rollAt(h.s); h.tS=h.s; h.p=0; h.strain=0; h.kp=0; h.slide=0; GO.hooked++; tone(1500,.09,"triangle",.25,700); tone(180,.12,"square",.15,90); puff(surf(h.s,h.psi,R*1.08),7,"bone",5,.28,4);
+          if(foot) mount(h); } } }
+    if(h.mode==="set"){ const hung=RD.hang&&ride;
+      if(h.held&&!h.key&&ptr.size&&GO.grip<.9) h.tS=h.s+h.p*PULL; // the camera is swinging: keep the grip where it is, not where the finger now points
+      if(h.held){ h.tS=min(h.tS,h.s+PULL*1.1); let tp=(h.tS-h.s)/PULL; // easing off answers at once, however far you over-dragged
+        if(hung) tp=max(tp,.88); if(tp<-.22){ unhook(h); continue; } h.p+=clamp(clamp(tp,0,1)-h.p,-3*dt,(hung?1.1:1.9)*dt); const d=clamp(h.slide,-.95*dt,.95*dt); h.slide-=d; if(!hung&&abs(wrap(psiOf(h)+d-RD.th-rollAt(RD.s)))<1.15) h.th+=d; }
+      else if(hung) h.p+=clamp(.88-h.p,-dt,1.1*dt); else h.p-=(.035+.02*W.pain)*dt;
+      if(+set.magnet&&!hung&&(!h.held||h.key)&&wrap(psiOf(h))*h.hand<.7) h.th+=h.hand*.45*dt; // hook help: each hook settles out onto its own flank, where it steers
+      if(h.p>.9&&!hung) h.strain+=dt/2.6; else h.strain=max(0,h.strain-dt/1.6);
+      if(h.strain>=1){ slip(h); continue; } if(!h.held&&h.p<.05){ unhook(h); continue; }
+      if(h.p>.3&&Math.random()<h.p*.3){ const ps=psiOf(h),q=surf(h.s+1,ps,R*.95); if(q.y<H(q.x,q.z)+2.5) puff(q,2,"sandHi",5,.4,6); if(h.p>.85) puff(q,1,"flesh",3,.25,3); } } }
+  // --- rider
+  if(foot){ RD.gap=clamp(RD.gap+walk.x*4*dt+(HK.some(h=>h.held)?-2.4*dt:0),1.6,14); const run=RD.s>-14?7.6+walk.y*2.5:0; const x0=TX[W.n&TM],z0=TZ[W.n&TM],h=W.h;
+      const al=(RD.pos.x-x0)*sin(h)+(RD.pos.z-z0)*cos(h)+run*dt; RD.run=run; const lat=R+RD.gap; RD.pos.x=x0+sin(h)*al-cos(h)*lat; RD.pos.z=z0+cos(h)*al+sin(h)*lat; RD.pos.y=H(RD.pos.x,RD.pos.z)+sm(-14,2,RD.s)*heap(lat,riseAt(max(0,RD.s))); RD.s=W.D-(W.n*DS)-al; if(RD.s>LEN-30){ shout("It got away"); newPass(); } }
+  else if(ride){ const set_=HK.filter(h=>h.mode==="set"); let psi=RD.th+rollAt(RD.s);
+      let want=walk.x&&!keyHook?walk.x*3.4:+set.feet||RD.hang?clamp(-wrap(psi)*6,-1,1)*(RD.hang?3:2.4):0; psi+=want/R*dt; if(walk.y) RD.s-=walk.y*4.5*dt;
+      if(!set_.length&&abs(psi)>1) psi+=sign(psi)*2.6*(abs(psi)-.85)*dt;
+      for(const h of set_){ const d=wrap(psi-psiOf(h)),m=RD.hang?.42:.95; if(abs(d)>m) psi=psiOf(h)+sign(d)*m; RD.s=clamp(RD.s,h.s-1.2,h.s+5.6); }
+      RD.s=clamp(RD.s,9,LEN-52); RD.th=wrap(psi-rollAt(RD.s)); if(RD.up>0||RD.vu>0){ RD.vu-=21*dt; RD.up+=RD.vu*dt; if(RD.up<=0){RD.up=RD.vu=0;tone(90,.1,"sine",.2,50);} }
+      if(RD.hang&&abs(wrap(psi))<.62){ RD.hang=0; if(!GO.stood){GO.stood=1;} shout("You're up!"); GO.mounted=1; roar(.25); }
+      RD.pos.copy(surf(RD.s,psi,R*1.03+RD.up)); GO.top=max(GO.top,W.v);
+      if(!RD.hang||GO.rideT>4){ const g=H(RD.pos.x,RD.pos.z); if(RD.pos.y<g+.25) throwOff(riseAt(RD.s)<.6?"Buried!":"Rolled off!"); } }
+  else if(st==="fall"){ RD.vel.y-=20*dt; RD.pos.addScaledVector(RD.vel,dt); const g=H(RD.pos.x,RD.pos.z); if(RD.pos.y<g){ RD.pos.y=g; if(RD.vel.y<-4) puff(RD.pos,14,"sandHi",6,.6,6); RD.vel.multiplyScalar(.9); RD.vel.y=abs(RD.vel.y)*.3; } if(RD.t>2.6) newPass(); }
+  else if(st==="feast") feastStep(dt);
+  if(ride||st==="fall") judge();
+  if(Math.random()<.7&&W.rise[3]>.2){ const s=Math.random()*LEN*.8,q=riseAt(s); const a=axis(s,W.D,{}),sd=Math.random()<.5?-1:1; puff(V(a.x-cos(a.h)*sd*7.5,H(a.x,a.z)+1.6,a.z+sin(a.h)*sd*7.5),1+(q<.8?2:0),"sandHi",4,.55,3+W.v*.16); }
+  for(const b of PB) if(b.l>0){ b.l-=dt; b.v.y-=b.g*dt; b.p.addScaledVector(b.v,dt); }
+}
+function mount(h){ camCut(); RD.st="ride"; RD.hang=1; RD.up=RD.vu=0; GO.rideT=0; GO.grip=0; W.dive=0; W.want=1; const psi=psiOf(h)+.3; RD.s=h.s+1.4; RD.th=psi-rollAt(RD.s); RD.slide=RD.pos.clone().sub(surf(RD.s,psi,R*1.03)); h.p=.15; shout("Hooked!"); quake(.35); }
+function judge(){ const i=W.n&TM,x=TX[i],z=TZ[i];
+  for(const b of GO.beads) if(!b.x0&&hypot(b.x-x,b.z-z)<9){ b.x0=1; b.m.visible=false; GO.amber++; tone(660,.12,"square",.1,990); puff(b.m.position,6,"amber",6,.4,6); }
+  for(const r of GO.rocks) if(!r.x0&&hypot(r.x-x,r.z-z)<r.r+R*.8){ r.x0=1; r.m.visible=false; W.v*=.55; W.rollV+=((r.x-x)*-cos(W.h)+(r.z-z)*sin(W.h)>0?-1:1)*1.6; puff(r.m.position,40,"#8f2f4d",13,1.4,13); quake(1); hiss(.9,260,2); tone(70,.6,"square",.3,30); GO.smash++;
+      if(RD.st==="ride"){ if(HK.some(h=>h.mode==="set")){ shout("Smash!"); if(RD.up<=0){RD.vu=5;RD.up=.01;} } else throwOff("Thrown!"); } }
+  const g=GO.gates[GO.gi]; if(g){ const dx=x-g.x,dz=z-g.z,al=dx*sin(g.h)+dz*cos(g.h); if(al>0&&hypot(dx,dz)<260){ const ok=abs(dx*cos(g.h)-dz*sin(g.h))<g.w; GO.gi++; if(ok){ GO.hit++; tone(392,.18,"square",.12,392); tone(587,.3,"square",.12,587,ac?ac.currentTime+.1:0); if(GO.gi<GO.gates.length||GO.c.free) shout(GO.c.free?String(GO.hit):`${GO.gi} of ${GO.gates.length}`); } else { GO.miss++; GO.clock+=GO.c.free?0:5; shout(GO.c.free?"Missed":"Missed, +5 s"); tone(160,.4,"sawtooth",.12,80); }
+      if(GO.c.free){ extendCourse(1); while(GO.gates[0]&&GO.gates.length>30) break; const old=GO.gates[GO.gi-3]; if(old&&old.m){props.remove(old.m);old.m=null;} } } }
+  if(!GO.c.free&&RD.st==="ride"&&(hypot(GO.tree.x-x,GO.tree.z-z)<135)) feast(); }
+// the ending: in the old game the winner's prize is the wyrm's lunch
+function feast(){ camCut(); RD.st="feast"; RD.t=0; HK.forEach(h=>unhook(h)); W.want=1; GO.from=RD.pos.clone(); GO.done=0; shout("Glory!"); roar(.4); ptr.clear(); if(!GO.tree) GO.tree={x:0,z:0}; }
+const mouth=(D=W.D)=>{ const f=F(0,D); return f.c.addScaledVector(f.t,4.5); };
+function feastStep(){ const t=RD.t; W.rear=sm(.1,1.9,t)*(1-sm(3.6,5.4,t)); W.jaw=t<2.75?sm(.3,1.6,t)*1.25:max(0,.25-(t-2.75)*3); if(t<2.75){ const k=sm(0,2.75,t); RD.pos.lerpVectors(GO.from,mouth(),k*k*(3-2*k)); RD.pos.y+=sin(PI*clamp(t/2.75,0,1))*22; }
+  else { if(GO.done<1){ GO.done=1; RD.pos.copy(mouth()); tone(120,.25,"square",.5,40); hiss(.3,900,1.4); puff(RD.pos,40,"rider",12,.6,10); puff(RD.pos,26,"flesh",10,.6,9); quake(1.1); shout("Eaten!"); } RD.pos.copy(mouth()); if(t>4) W.want=0; if(t>4.9&&GO.done<2){ GO.done=2; tone(70,.7,"sawtooth",.3,48); finish(); } } }
+
+// ---------------- drawing ----------------
+let shakeT=0,camOff=V(0,0,0),lookOff=V(0,0,0),camP=V(0,30,-40),camL=V(0,0,0),cut=0; const quake=a=>{ if(+set.shake) shakeT=max(shakeT,a); }, camCut=()=>{cut=1;};
+const prev={D:0,roll:0,rs:0,rth:0,up:0,pos:V(0,0,0),h:HK.map(()=>({}))};
+function keep(){ prev.D=W.D; prev.roll=W.roll; prev.neutral=W.neutral; prev.rs=RD.s; prev.rth=RD.th; prev.up=RD.up; prev.pos.copy(RD.pos); prev.st=RD.st; HK.forEach((h,i)=>Object.assign(prev.h[i],{p:h.p,th:h.th,s:h.s,off:h.off,psi:h.psi,mode:h.mode})); }
+function draw(a,dt,now){
+  // Draw from poses interpolated between two physics steps, so motion is smooth at any refresh rate.
+  const same=prev.st===RD.st&&abs(W.D-prev.D)<2, real={roll:W.roll,neutral:W.neutral,s:RD.s,th:RD.th}; const L=(p,c)=>same?lerp(p,c,a):c;
+  const D=DD=L(prev.D,W.D); W.roll=L(prev.roll,W.roll); W.neutral=L(prev.neutral,W.neutral); RD.s=L(prev.rs,RD.s); if(abs(RD.th-prev.rth)<1) RD.th=L(prev.rth,RD.th); const up=L(prev.up,RD.up);
+  const hv=HK.map((h,i)=>{ const q=prev.h[i],ok=same&&q.mode===h.mode; return {ring:h.ring,p:ok?lerp(q.p,h.p,a):h.p,th:ok?lerp(q.th,h.th,a):h.th,s:h.mode==="reach"?RD.s+(ok?lerp(q.off,h.off,a):h.off):h.s,psi:ok?lerp(q.psi,h.psi,a):h.psi}; });
+  drawWorm(D,hv.filter((h,i)=>HK[i].mode==="set")); drawBerm(D);
+  const hf=F(0,D); { const ro=rollAt(0),u=hf.u.clone().multiplyScalar(cos(ro)).addScaledVector(hf.r,sin(ro)),x=V(0,0,0).crossVectors(u,hf.t); M4.makeBasis(x,u,hf.t); head.quaternion.setFromRotationMatrix(M4); head.position.copy(hf.c); const j=clamp(W.jaw+(RD.st==="foot"?.55*sm(-70,-20,RD.s):0)+.12*W.pain*(1+sin(now*6)),0,1.3); for(const g of jaws) g.rotation.x=-j*.85; }
+  // lips you are about to catch, or have caught, light up
+  const nl=new Map(), mark=(i,th)=>nl.set(i,[...(nl.get(i)||[]),+th.toFixed(1)]); for(const h of HK) if(h.mode==="set") mark(h.ring,h.th); else if(h.mode==="reach"&&h.land) mark(clamp(floor((h.s+.2)/SP),0,NR-1),h.psi-rollAt(h.s));
+  for(const i of lit.keys()) if(!nl.has(i)){paintRing(i);lit.delete(i);} for(const [i,at] of nl){ const k=at.join(); if(lit.get(i)!==k){paintRing(i,at);lit.set(i,k);} }
+  // rider
+  const on=RD.st==="ride", rf=F(clamp(RD.s,0,LEN),D), pos=on?surf(RD.s,RD.th+rollAt(RD.s),R*1.03+up,D):same?prev.pos.clone().lerp(RD.pos,a):RD.pos.clone(); if(RD.slide){ RD.slide.multiplyScalar(exp(-dt*5)); pos.add(RD.slide); if(RD.slide.lengthSq()<.001||!on) RD.slide=null; }
+  const psi=wrap(RD.th+rollAt(RD.s)), nrm=on?rf.u.clone().multiplyScalar(cos(psi)).addScaledVector(rf.r,sin(psi)):V(0,1,0), hang=on&&abs(psi)>.8, stand=nrm.clone().lerp(upY,hang?.2:.72).normalize();
+  const fw=(on?rf.t.clone():V(sin(W.h),0,cos(W.h))), rt=V(0,0,0).crossVectors(stand,fw).normalize(); fw.crossVectors(rt,stand); M4.makeBasis(rt,stand,fw); rider.quaternion.setFromRotationMatrix(M4); rider.position.copy(pos); rider.visible=!(RD.st==="feast"&&GO.done>0); if(RD.st==="fall"&&RD.t<1.4||RD.st==="feast") rider.rotateX(RD.t*7);
+  const runA=RD.st==="foot"&&RD.run?sin(now*15)*.9:0, wide=on?.28:0, lean=on?-.12-.3*(HK[0].p+HK[1].p)*.5:RD.st==="foot"&&RD.run?.25:0; for(const sd of [-1,1]){ body["hipj"+sd].rotation.set(sd*runA+(on?sd*.35:0),0,sd*-wide); } for(const k of ["torso","head","hood"]) body[k].rotation.x=lean; body.head.position.z=lean*.75; body.torso.position.z=lean*.45; body.hood.position.z=lean*.85-.1;
+  // arms, shafts and crooks
+  HK.forEach((h,i)=>{ const v=hv[i],sho=V(-h.hand*.36,1.6,lean*.65).applyQuaternion(rider.quaternion).add(pos); let tip,dir; if(h.mode==="idle"||RD.st==="feast"){ tip=V(-h.hand*.95,2.5,1).applyQuaternion(rider.quaternion).add(pos); dir=stand.clone().negate(); }
+    else { const ps=h.mode==="set"?v.th+rollAt(v.s):v.psi, s=h.mode==="set"?v.s+v.p*HAUL-.15:v.s, r=radAt(s)*1.1+(h.mode==="set"?v.p*.75:h.land?0:1.1); tip=surf(s,ps,r,D); const f=F(s,D); dir=f.u.clone().multiplyScalar(cos(ps)).addScaledVector(f.r,sin(ps)); }
+    const d=tip.clone().sub(sho),l=d.length()||1; d.divideScalar(l); const hand=sho.clone().addScaledVector(d,min(.72,l*.5)); span(h.arm,sho,hand); span(h.shaft,hand.clone().addScaledVector(d,-.35),tip); h.crook.position.copy(tip); const ff=on||RD.st==="foot"?rf.t:fw; const cx=dir.clone().multiplyScalar(-1),cz=V(0,0,0).crossVectors(ff,cx).normalize(),cy=V(0,0,0).crossVectors(cz,ff); M4.makeBasis(ff.clone(),cy,cz); h.crook.quaternion.setFromRotationMatrix(M4); h.arm.visible=h.shaft.visible=h.crook.visible=rider.visible; });
+  // cape
+  { const root=V(0,1.75,-.22+lean*.6).applyQuaternion(rider.quaternion).add(pos), wind=fw.clone().multiplyScalar(-.42); wind.y+=.05; capeP[0].copy(root); for(let i=1;i<capeN;i++){ const w=capeP[i-1].clone().add(wind).add(V(sin(now*9+i)*.07,sin(now*12+i*1.3)*.08,cos(now*8+i)*.07)); capeP[i].lerp(w,min(1,dt*22)); if(capeP[i].distanceToSquared(capeP[i-1])>1) capeP[i].copy(w); } const P=cape.geometry.attributes.position; for(let i=0;i<capeN;i++) for(const j of [0,1]) P.setXYZ(i*2+j,capeP[i].x+rt.x*(j-.5)*(.4+i*.07),capeP[i].y+rt.y*(j-.5)*(.4+i*.07),capeP[i].z+rt.z*(j-.5)*(.4+i*.07)); P.needsUpdate=true; cape.visible=rider.visible; }
+  // camera
+  const tall=innerHeight>innerWidth?1.35:1, P=V(0,0,0), K=V(0,0,0);
+  if(on){ const bank=wrap(W.roll-W.neutral), mid=rf.c.clone().addScaledVector(rf.u,R*1.05), foc=pos.clone().lerp(mid,hang?.15:.5), ff=V(sin(rf.h),rf.t.y*.6,cos(rf.h)); if(up) foc.y-=up*.5; P.copy(foc).addScaledVector(ff,-8.2*tall).addScaledVector(upY,7.6*tall).addScaledVector(rf.r,hang?6.5*sign(psi):0); K.copy(foc).addScaledVector(ff,hang?1.5:8).addScaledVector(upY,hang?1:.9); cam.up.set(0,1,0).addScaledVector(rf.r,clamp(-bank*.22,-.2,.2)); }
+  else if(RD.st==="foot"){ const f=V(sin(W.h),0,cos(W.h)),r=V(-cos(W.h),0,sin(W.h)); P.copy(pos).addScaledVector(f,-7.5*tall).addScaledVector(r,5.4).addScaledVector(upY,4.3*tall); K.copy(pos).addScaledVector(f,5).addScaledVector(r,-3.2).addScaledVector(upY,2.4); if(RD.s<-8){ const k=sm(-95,-8,RD.s); P.addScaledVector(f,lerp(16,0,k)).addScaledVector(upY,lerp(1.4,0,k)); K.addScaledVector(f,lerp(-20,0,k)); } cam.up.set(0,1,0); }
+  else if(RD.st==="feast"){ const m=mouth(D),r=V(-cos(W.h),0,sin(W.h)),f=V(sin(W.h),0,cos(W.h)); P.copy(hf.c).addScaledVector(r,36).addScaledVector(f,24); P.y=H(P.x,P.z)+11; K.copy(m).lerp(pos,.4); K.y-=5; cam.up.set(0,1,0); }
+  else if(RD.st==="menu"){ const an=.62+sin(now*.09)*.12; P.copy(hf.c).add(V(sin(W.h+an)*34,0,cos(W.h+an)*34)); P.y=H(P.x,P.z)+7; K.copy(hf.c).addScaledVector(hf.t,-10); if(innerWidth>innerHeight) K.add(V(cos(W.h+an)*-9,0,sin(W.h+an)*9)); K.y+=3; cam.up.set(0,1,0); }
+  else { P.copy(pos).add(V(-sin(W.h)*11,6,-cos(W.h)*11)); K.copy(pos).add(V(0,1,0)); cam.up.set(0,1,0); }
+  if(cut){ camOff.copy(camP).sub(P); lookOff.copy(camL).sub(K); cut=0; if(camOff.length()>120){camOff.set(0,0,0);lookOff.set(0,0,0);} } { const e=exp(-dt*3.2); camOff.multiplyScalar(e); lookOff.multiplyScalar(e); } P.add(camOff); K.add(lookOff); P.y=max(P.y,H(P.x,P.z)+1.6); camP.copy(P); camL.copy(K);
+  shakeT=max(0,shakeT-dt*1.7); const q=shakeT*shakeT*.8+(on&&+set.shake?W.pain*.035:0); cam.position.copy(P).add(V(rnd(q),rnd(q),rnd(q))); cam.lookAt(K); const fov=(tall>1?74:62)+(on?W.pain*7:0); if(abs(cam.fov-fov)>.05){cam.fov=fov;cam.updateProjectionMatrix();}
+  W.roll=real.roll; W.neutral=real.neutral; RD.s=real.s; RD.th=real.th;
+  // the rest of the scene
+  sky.position.copy(P); layDunes(P.x+sin(W.h)*150,P.z+cos(W.h)*150); sun.target.position.copy(pos).add(V(sin(W.h)*12,0,cos(W.h)*12)); sun.position.copy(sun.target.position).add(V(-55,75,30));
+  tree.visible=crowd.visible=!!(GO.tree&&(!GO.c||!GO.c.free)); if(tree.visible){ tree.position.set(GO.tree.x,H(GO.tree.x,GO.tree.z)-4,GO.tree.z); const td=hypot(P.x-GO.tree.x,P.z-GO.tree.z),k=sm(150,1500,td)*.62; barkMat.color.copy(col("root")).lerp(col("sky"),k); leafMat.color.set("#0f6b66").lerp(col("sky"),k); leaf2.color.set("#17877b").lerp(col("sky"),k);
+    if(td<520){ const a0=GO.gates.length?GO.gates[GO.gates.length-1].h+PI:PI; for(let i=0;i<CROWD;i++){ const an=a0+(i/CROWD-.5)*2.6,rr=62+(i*37%30),x=GO.tree.x+sin(an)*rr,z=GO.tree.z+cos(an)*rr; M4.makeTranslation(x,H(x,z)+1.1+abs(sin(now*7+i*1.7))*(RD.st==="feast"?2.6:1),z); crowd.setMatrixAt(i,M4); } crowd.instanceMatrix.needsUpdate=true; } else crowd.visible=false; }
+  thumper.visible=RD.st!=="menu"; thumper.children[1].position.y=1.35+.5*abs(sin(now*5.07)); for(const b of GO.beads||[]) if(b.m.visible){ b.m.rotation.y=now*2; }
+  for(let i=0;i<PN;i++){ const b=PB[i],s=b.l>0?b.s*min(1,b.l/b.L*1.6):0; M4.makeScale(s,s,s); M4.setPosition(b.p); bits.setMatrixAt(i,M4); } bits.instanceMatrix.needsUpdate=true;
+  if(ac){ const t=ac.currentTime,live=running(); rumG.gain.setTargetAtTime(live?.25+W.v*.028:.0,t,.1); rum.frequency.setTargetAtTime(110+W.v*9,t,.1); const mv=HK.reduce((m,h)=>max(m,h.mode==="set"?h.p*.35+(h.held?.35:0)+h.strain:0),0); crkG.gain.setTargetAtTime(live?mv*.8:0,t,.05); crk.frequency.setTargetAtTime(260+mv*520,t,.05); }
+}
+// ---------------- HUD ----------------
+const put=(el,t)=>{ if(el.textContent!==t) el.textContent=t; }; let shoutN=0;
+function shout(t){ const e=$("shout"); e.textContent=t; e.classList.remove("go"); void e.offsetWidth; e.classList.add("go"); GO.lastShout=t; if(CALM){ const n=++shoutN; setTimeout(()=>{ if(n===shoutN) e.classList.remove("go"); },1500); } }
+function say(t,w){ const e=$("say"); put(e,t); e.classList.toggle("warn",!!w); }
+const fmt=t=>t>=60?`${floor(t/60)}:${(t%60).toFixed(1).padStart(4,"0")}`:t.toFixed(1);
+function hud(){ const st=RD.st,ride=st==="ride",ns=HK.filter(h=>h.mode==="set").length,T=touchUI;
+  put($("clock"),GO.c.free?`${Math.round(W.v*3.6)} km/h`:fmt(GO.clock)); put($("tally"),GO.c.free?`${GO.hit} arches, ${GO.amber} amber`:`${Math.round(W.v*3.6)} km/h, ${GO.amber} amber`);
+  const g=GO.gates[GO.gi]||GO.tree; if(g){ const i=W.n&TM,x=st==="foot"?RD.pos.x:TX[i],z=st==="foot"?RD.pos.z:TZ[i],a=wrap(W.h-atan2(g.x-x,g.z-z)); $("arrow").setAttribute("transform",`rotate(${(a*180/PI).toFixed(0)} 23 23)`); put($("dist"),st==="feast"?"":`${GO.gates[GO.gi]?"Arch":"World Tree"} ${(hypot(g.x-x,g.z-z)/10|0)*10} m`); }
+  HK.forEach((h,i)=>{ const e=$(i?"hR":"hL"),s=h.mode==="set"; e.children[0].style.transform=`scaleY(${s?h.p.toFixed(2):0})`; e.classList.toggle("hot",s&&h.strain>.15&&(h.strain*14|0)%2===0); put(e.children[2],s?(h.strain>.05?"Slipping":"Release"):h.mode==="reach"?"Reaching":"Empty"); });
+  if(st==="foot"){ if(RD.s<-8) say("The thumper is calling it. Get ready."); else say(T?"Hold a finger on its flank. A passing ridge will catch your hook.":"Hold the mouse on its flank, or hold E. A passing ridge will catch your hook."); }
+  else if(ride){ if(RD.hang) say("Sand on the open flesh! It's rolling you up out of the sand."); else if(W.dive>.7) say(W.want?"It's about to dive. Pull a ridge open!":"Going under! Pull a ridge open now!",1);
+    else if(HK.some(h=>h.strain>.25)) say("Too far! Ease off or the hook slips.",1);
+    else if(!GO.steered){ const dev=W.roll-W.neutral; if(ns<2) say(T?"Now the other hook. Touch the hide ahead of you, then drag back.":"Now the other hook. Press on the hide ahead of you and drag back, or hold Q."); else { say(set.steer==="rein"?"Pull one side harder and it rolls and turns that way.":"Pull one side harder: that flank rolls up and it veers away. Slide a hook down its flank to turn harder."); if(abs(dev)>.25&&GO.rideT>4) GO.steerT=(GO.steerT||0)+1; if(GO.steerT>150) GO.steered=1; } }
+    else if(ns<1) say("No hooks set. Drag a ridge back.",1); else say(""); }
+  else if(st==="fall") say("Shake it off. Another one is coming."); else say(""); }
+
+// ---------------- menus ----------------
+function start(k){ audio(); GO.gates?.forEach(()=>{}); props.clear(); const c=COURSES[k]; Object.assign(GO,{key:k,c,rnd:rng(c.seed+(c.free?Date.now()%9999:0)),gates:[],beads:[],rocks:[],tree:null,gi:0,hit:0,miss:0,amber:0,falls:0,smash:0,hooked:0,top:0,clock:0,t:0,rideT:0,mounted:0,stood:0,on:1,paused:0,done:0,steerT:0}); GO.steered=store.get("steered",0);
+  extendCourse(c.n); RD.pos.set(-R-3.4,0,0); RD.pos.y=H(RD.pos.x,0); newPass(true); camCut(); keep(); show(false); shout(c.name); }
+function show(on){ $("card").hidden=!on; $("hud").hidden=on&&!GO.on; $("say").hidden=on; $("pause").hidden=on; }
+function acts(list){ $("acts").innerHTML=""; for(const [t,fn,cls,sub] of list){ const b=document.createElement("button"); b.textContent=t; if(cls) b.className=cls; if(sub){const s=document.createElement("small");s.textContent=sub;b.append(s);} b.onclick=fn; $("acts").append(b); } }
+const LEAD=$("lead").textContent, pick=()=>Object.entries(COURSES).map(([k,c],i)=>[c.name,()=>start(k),i?"":"main",store.get("best."+k,0)?`Best ${fmt(store.get("best."+k))}`:c.note]);
+function menu(){ GO.on=0; GO.tree={x:380,z:900}; GO.gates=[]; props.clear(); GO.beads=[]; GO.rocks=[]; GO.c=COURSES.road; RD.st="menu"; layWorm(0,0,0); W.rise.fill(1); W.rear=.5; W.jaw=1.25; W.v=0; RD.s=60; RD.pos.copy(surf(34,0,R)); HK.forEach(h=>unhook(h)); keep(); put($("title"),"Wyrmhook"); put($("lead"),LEAD); acts(pick()); $("how").open=false; show(true); }
+function pause(){ GO.paused=1; ptr.clear(); keys.clear(); HK.forEach(h=>{h.held=h.key=0;if(h.mode==="reach")h.mode="idle";}); put($("title"),"Paused"); put($("lead"),"The wyrm is waiting. It is not patient."); acts([["Ride on",resume,"main"],["Restart",()=>start(GO.key)],...(GO.c.free&&RD.st==="ride"?[["Offer yourself",()=>{resume();feast();}]]:[]),["Quit",menu,"dim"]]); show(true); }
+function resume(){ GO.paused=0; show(false); audio(); }
+function finish(){ GO.on=0; if(GO.steerT) store.set("steered",1); const b=store.get("best."+GO.key,0), t=max(1,GO.clock-GO.amber*.5); GO.final=t; let l; if(GO.c.free) l=`You rode through ${GO.hit} arches, fed it ${GO.amber} amber and hit ${Math.round(GO.top*3.6)} km/h.`; else { const nb=!b||t<b; if(nb) store.set("best."+GO.key,t); l=`${fmt(t)} ${nb?"is your best yet":`(best ${fmt(b)})`}. ${GO.hit} of ${GO.gates.length} arches, ${GO.amber} amber at half a second off each, ${GO.falls} ${GO.falls===1?"fall":"falls"}, top speed ${Math.round(GO.top*3.6)} km/h.`; } put($("title"),"Eaten"); put($("lead"),l+" The greatest honour there is."); acts([["Go again",()=>start(GO.key),"main"],["Menu",menu,"dim"]]); show(true); }
+$("pause").onclick=pause;
+$("keys").innerHTML=(COARSE?[["Touch the hide, drag back","Catch a ridge and peel it open"],["Lift your finger","The hook stays in; the ridge slowly closes"],["Drag a set hook sideways","Slide it round the body to roll harder"],["Push it forward, or tap its gauge","Release"],["Two thumbs","One hook each"]]:[["Mouse: press the hide, drag back","Catch a ridge and peel it open"],["Let go","The hook stays in; the ridge slowly closes"],["Drag a set hook sideways","Slide it round the body to roll harder"],["Push forward or right-click","Release"],["Q / E","Pull with left / right hook (add Shift to redline, A / D to slide it)"],["Z / C","Release left / right"],["WASD, Space","Walk the back, jump"],["Esc","Pause"]]).map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join("");
+for(const k in OPT){ const [name,,ch]=OPT[k],l=document.createElement("label"); l.textContent=name; const e=document.createElement(ch?"select":"input"); e.id="opt-"+k; if(ch) e.innerHTML=ch.map(([v,t])=>`<option value="${v}">${t}</option>`).join(""); else Object.assign(e,{type:"range",min:0,max:1,step:.05}); e.value=set[k]; e.oninput=()=>{ set[k]=e.value; store.set("set",set); apply(); }; l.append(e); $("opts").append(l); }
+function apply(){ vol(); renderer.setPixelRatio(+set.px>1?1/+set.px:min(devicePixelRatio||1,1.5)); renderer.setSize(innerWidth,innerHeight); cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); const s=!!+set.shadow; if(renderer.shadowMap.enabled!==s){ renderer.shadowMap.enabled=s; sun.castShadow=s; scene.traverse(o=>{if(o.material)o.material.needsUpdate=true;}); } }
+addEventListener("resize",apply); apply(); menu();
+
+// ---------------- loop ----------------
+let last=performance.now(),acc=0,thump=0;
+function frame(n){ requestAnimationFrame(frame); const dt=min(.1,(n-last)/1000); last=n; if(window.__wyrm.hold) return; if(running()){ acc+=dt; while(acc>=DT){ keep(); step(); acc-=DT; if(!running()) break; } hud(); if(RD.st==="foot"&&RD.s<-8&&(thump-=dt)<0){ thump=.62; tone(64,.25,"sine",.8,34); puff(thumper.position.clone(),3,"sandHi",3,.3,2); } } else if(RD.st==="feast"){ acc+=dt; while(acc>=DT){ keep(); W.D+=W.v*DT; while(W.n*DS<W.D+1) pushSample(); W.want=0; W.rise[0]=max(0,W.rise[0]-DT); for(let j=NR;j>0;j--) W.rise[j]+=(W.rise[j-1]-W.rise[j])*.1; acc-=DT; W.rear=max(0,W.rear-DT); } }
+  draw(clamp(acc/DT,0,1),dt,n/1000); drums(); renderer.render(scene,cam); }
+// for tests: tick(n) runs exactly n physics steps
+window.__wyrm={release:h=>unhook(h),head:()=>({x:TX[W.n&TM],z:TZ[W.n&TM]}),W,RD,HK,GO,keys,set,start,feast,pause,screenToHide,surf,psiOf,rollAt,H,R,SP,LEN,PULL,riseAt,cam,hold:false,tick(n){ for(let i=0;i<n&&running();i++){ keep(); step(); } hud(); },draw(n=1){ keep(); for(let i=0;i<n;i++) draw(1,DT*4,performance.now()/1000); cam.updateMatrixWorld(); renderer.render(scene,cam); },
+  toScreen(s,psi){ cam.updateMatrixWorld(); const v=surf(s,psi,R*1.05).project(cam); return {x:(v.x+1)/2*innerWidth,y:(1-v.y)/2*innerHeight}; }};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

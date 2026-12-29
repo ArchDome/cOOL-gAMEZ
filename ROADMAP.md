@@ -65,6 +65,13 @@ This file is the work queue for Claude sessions, including unattended and schedu
 - [x] Simplified touch controls option: the camera follows behind the player, tap where to grapple and it reels automatically.
 - [x] Settings panel: every option above is configurable and saved per device.
 
+### Wyrmhook (owner's idea, 2026-12-29)
+- [x] Accurate worm riding: you control the hooks, they have to grab real ridges, and pulling a ridge back bares flesh that rolls up away from the sand. Dune's sandworm swapped for a Nidhogg-style wyrm.
+- [ ] Rival riders who board from the tail, fought with the hooks (high, middle, low), as a nod to the fencing game.
+- [ ] Multiplayer: two riders on one wyrm, one hook crew per flank, or a race of wyrms.
+- [ ] Gamepad: a stick and trigger per hook.
+- [ ] Low roots over the back, dodged by hanging off a flank.
+
 ### Later
 - [x] Character select (the player picks a cast member; bots fill the rest) plus a Doom-style reacting face in the HUD.
 - [x] Mario Kart items: a leader hunter (blue-shell equivalent), bombs, and destructible buildings.
@@ -76,6 +83,8 @@ This file is the work queue for Claude sessions, including unattended and schedu
 - [ ] Owner's recorded announcer clips (`npm run voice`), when the owner sends them.
 
 ## Questions for the owner
+
+- Wyrmhook: pulling the right ridge makes the wyrm lean and veer **left**, away from the sore side. *Settings* can flip it to work like reins. Which should be the default?
 
 (Unattended sessions add questions here instead of stopping.)
 
